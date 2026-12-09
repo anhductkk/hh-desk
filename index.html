@@ -1938,7 +1938,67 @@ function wipeAll() {
    ========================================================= */
 function aiError(msg, fatal = false) { const e = new Error(msg); e.fatal = fatal; return e; }
 
-async function callGemini({ system, user, json = true, schema = null, temperature = 0.2, apiKey, model, retries = 2, onRetry }) {
+// Gọi AI có tự chuyển model dự phòng: khi không truyền model cụ thể mà model đang dùng
+// không còn / hết hạn mức miễn phí / quá tải, thử lần lượt các model ✅ khác của key.
+async function callGemini(opts) {
+  if (opts.model) return callGeminiOnce(opts);
+  const apiKey = opts.apiKey || settings.apiKey;
+  const primary = (settings.model || DEFAULT_MODEL).replace(/^models\//, '');
+  try {
+    // Có model dự phòng thì chỉ chờ thử lại 1 lần rồi chuyển, đỡ phải đợi lâu
+    return await callGeminiOnce({ ...opts, model: primary, retries: Math.min(opts.retries ?? 2, 1) });
+  } catch (e) {
+    if (!isSwitchable(e)) throw e;
+    const permanent = e.code === 'model' || e.code === 'nofree';
+    markModel(apiKey, primary, e);
+    const tried = new Set([primary]);
+    let lastErr = e;
+    for (const alt of fallbackModels(apiKey, tried)) {
+      tried.add(alt);
+      toast(`Model ${primary} ${permanent ? 'không dùng được' : 'đang quá tải'} – chuyển sang ${alt}`, 'info');
+      try {
+        const r = await callGeminiOnce({ ...opts, model: alt, retries: Math.min(opts.retries ?? 2, 1) });
+        if (permanent && settings.model !== alt) {
+          settings.model = alt;
+          saveSettings();
+          toast(`Đã đổi model mặc định sang ${alt}`, 'success');
+        }
+        return r;
+      } catch (e2) {
+        if (!isSwitchable(e2)) throw e2;
+        markModel(apiKey, alt, e2);
+        lastErr = e2;
+      }
+    }
+    if (tried.size > 1 && (lastErr.code === 'model' || lastErr.code === 'nofree')) {
+      throw aiError(`Đã thử ${tried.size} model nhưng không model nào chạy được – vào Cài đặt AI bấm “Tìm lại”`, true);
+    }
+    throw lastErr;
+  }
+}
+function isSwitchable(e) {
+  return e && (e.code === 'model' || e.code === 'nofree' || [429, 500, 503].includes(e.status));
+}
+function markModel(apiKey, id, e) {
+  const c = modelCacheFor(apiKey);
+  if (!c) return;
+  c.status = c.status || {};
+  c.status[id] = { code: e.code === 'nofree' ? 'nofree' : e.code === 'model' ? 'notfound' : 'busy', msg: e.detail || e.message };
+  saveSettings();
+}
+function fallbackModels(apiKey, tried) {
+  const c = modelCacheFor(apiKey);
+  const list = [];
+  if (c?.models?.length) {
+    const st = c.status || {};
+    list.push(...c.models.filter(m => st[m.id]?.code === 'ok').map(m => m.id));
+    list.push(...c.models.filter(m => st[m.id]?.code === 'busy').map(m => m.id));
+  }
+  list.push(DEFAULT_MODEL, 'gemini-flash-lite-latest');
+  return [...new Set(list)].filter(id => !tried.has(id)).slice(0, 3);
+}
+
+async function callGeminiOnce({ system, user, json = true, schema = null, temperature = 0.2, apiKey, model, retries = 2, onRetry }) {
   apiKey = apiKey || settings.apiKey;
   model = (model || settings.model || DEFAULT_MODEL).replace(/^models\//, '');
   if (!apiKey) throw aiError('Chưa có Gemini API Key – mở “Cài đặt AI” để nhập', true);
