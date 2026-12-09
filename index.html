@@ -1,0 +1,2347 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#4f46e5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="HH Desk">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="format-detection" content="telephone=no">
+<title>HH Desk – Quản lý công việc CTV Tuyển dụng</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icons/favicon-64.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+  tailwind.config = {
+    theme: { extend: {
+      fontFamily: { sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'] },
+      keyframes: {
+        slideUp: { '0%': { transform: 'translateY(24px)', opacity: 0 }, '100%': { transform: 'translateY(0)', opacity: 1 } },
+        fadeIn: { '0%': { opacity: 0 }, '100%': { opacity: 1 } },
+        toastIn: { '0%': { transform: 'translateY(12px) scale(.96)', opacity: 0 }, '100%': { transform: 'translateY(0) scale(1)', opacity: 1 } }
+      },
+      animation: { slideUp: 'slideUp .22s ease-out', fadeIn: 'fadeIn .2s ease-out', toastIn: 'toastIn .2s ease-out' }
+    } }
+  };
+</script>
+<script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+<style type="text/tailwindcss">
+  @layer components {
+    .btn { @apply inline-flex items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium transition active:scale-[.97] disabled:opacity-50 disabled:pointer-events-none select-none whitespace-nowrap; }
+    .btn-primary { @apply btn bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm shadow-indigo-200; }
+    .btn-ai { @apply btn text-white shadow-sm bg-gradient-to-r from-indigo-600 to-fuchsia-600 hover:from-indigo-700 hover:to-fuchsia-700; }
+    .btn-soft { @apply btn bg-indigo-50 text-indigo-700 hover:bg-indigo-100; }
+    .btn-ghost { @apply btn bg-white text-slate-700 border border-slate-200 hover:bg-slate-50; }
+    .btn-danger { @apply btn bg-rose-50 text-rose-700 hover:bg-rose-100; }
+    .btn-success { @apply btn bg-emerald-600 text-white hover:bg-emerald-700; }
+    .btn-sm { @apply px-2.5 py-1.5 text-xs rounded-lg; }
+    .icon-btn { @apply inline-flex items-center justify-center w-9 h-9 rounded-xl text-slate-600 hover:bg-slate-100 active:scale-95 transition shrink-0; }
+    .icon-btn-sm { @apply inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 active:scale-95 transition shrink-0; }
+    .input { @apply w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[15px] sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition; }
+    .input-sm { @apply rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500; }
+    .label { @apply block text-xs font-semibold text-slate-600 mb-1; }
+    .card { @apply bg-white rounded-2xl border border-slate-200/80 shadow-sm; }
+    .chip { @apply inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-medium border transition whitespace-nowrap; }
+    .chip-on { @apply chip bg-indigo-600 text-white border-indigo-600; }
+    .chip-off { @apply chip bg-white text-slate-600 border-slate-200 hover:bg-slate-50; }
+    .badge { @apply inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap; }
+  }
+  html { -webkit-tap-highlight-color: transparent; }
+  body { font-family: Inter, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { scrollbar-width: none; }
+  .thin-scroll::-webkit-scrollbar { height: 8px; width: 8px; }
+  .thin-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; }
+  .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
+</style>
+</head>
+
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen">
+
+<header class="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-200">
+  <div class="max-w-7xl mx-auto px-3 sm:px-6 h-14 flex items-center gap-2">
+    <div class="flex items-center gap-2.5 min-w-0">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-fuchsia-600 text-white grid place-items-center font-bold text-sm shrink-0">HH</div>
+      <div class="min-w-0 leading-tight">
+        <div class="font-bold text-slate-900 truncate">HH Desk</div>
+        <div class="text-[11px] text-slate-500 truncate hidden xs:block sm:block">CTV Tuyển dụng tại nhà</div>
+      </div>
+    </div>
+    <div id="toolbar" class="ml-auto flex items-center gap-1"></div>
+  </div>
+  <nav id="top-nav" class="hidden md:block border-t border-slate-100">
+    <div class="max-w-7xl mx-auto px-6 flex gap-1" id="top-nav-inner"></div>
+  </nav>
+</header>
+
+<main id="view" class="max-w-7xl mx-auto px-3 sm:px-6 py-4 pb-32 md:pb-12"></main>
+
+<nav id="bottom-nav" class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 pb-safe">
+  <div class="grid grid-cols-5" id="bottom-nav-inner"></div>
+</nav>
+
+<button id="fab" class="md:hidden hidden fixed right-4 z-30 w-14 h-14 rounded-2xl bg-indigo-600 text-white shadow-lg shadow-indigo-300 grid place-items-center active:scale-95 transition" style="bottom: calc(5rem + env(safe-area-inset-bottom));"></button>
+
+<div id="modal-root"></div>
+<div id="toast-root" class="fixed z-[70] left-1/2 -translate-x-1/2 flex flex-col gap-2 items-center pointer-events-none w-[92vw] max-w-sm" style="bottom: calc(5.5rem + env(safe-area-inset-bottom));"></div>
+<input type="file" id="restore-input" accept="application/json,.json,text/plain" class="hidden">
+
+<script>
+'use strict';
+
+/* =========================================================
+   HẰNG SỐ & CẤU HÌNH
+   ========================================================= */
+const LS_DATA = 'hhdesk.data.v1';
+const LS_SETTINGS = 'hhdesk.settings.v1';
+const LS_UI = 'hhdesk.ui.v1';
+const DEFAULT_MODEL = 'gemini-2.5-flash';
+const MODEL_SUGGESTIONS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro'];
+const AI_DELAY_MS = 2500;
+const JOB_SOURCES = ['Recruitery', 'Aniday', 'TopCV', 'Khách lẻ', 'LinkedIn', 'Facebook', 'Khác'];
+const JOB_STATUSES = ['Đang tuyển', 'Tạm dừng', 'Đã chốt'];
+const JOB_STATUS_STYLE = {
+  'Đang tuyển': 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  'Tạm dừng': 'bg-amber-50 text-amber-800 border-amber-200',
+  'Đã chốt': 'bg-slate-100 text-slate-600 border-slate-200'
+};
+const STAGES = [
+  { key: 'new',       label: 'Mới nhận CV',          short: 'Mới nhận',  icon: 'inbox' },
+  { key: 'sent',      label: 'Đã gửi khách',         short: 'Gửi khách', icon: 'send' },
+  { key: 'interview', label: 'Hẹn phỏng vấn',        short: 'Phỏng vấn', icon: 'calendar-clock' },
+  { key: 'offer',     label: 'Pass / Offer',         short: 'Offer',     icon: 'badge-check' },
+  { key: 'onboard',   label: 'Đã đi làm (Onboard)',  short: 'Onboard',   icon: 'briefcase' },
+  { key: 'paid',      label: 'Đã nhận hoa hồng',     short: 'Đã nhận HH',icon: 'wallet' },
+  { key: 'fail',      label: 'Fail / Từ chối',       short: 'Fail',      icon: 'circle-x' }
+];
+const STAGE_MAP = Object.fromEntries(STAGES.map(s => [s.key, s]));
+const FLOW = ['new', 'sent', 'interview', 'offer', 'onboard', 'paid'];
+const STAGE_STYLE = {
+  new:       { badge: 'bg-slate-100 text-slate-700',    dot: 'bg-slate-400',   bar: 'bg-slate-400' },
+  sent:      { badge: 'bg-sky-100 text-sky-700',        dot: 'bg-sky-500',     bar: 'bg-sky-500' },
+  interview: { badge: 'bg-amber-100 text-amber-800',    dot: 'bg-amber-500',   bar: 'bg-amber-500' },
+  offer:     { badge: 'bg-violet-100 text-violet-700',  dot: 'bg-violet-500',  bar: 'bg-violet-500' },
+  onboard:   { badge: 'bg-emerald-100 text-emerald-700',dot: 'bg-emerald-500', bar: 'bg-emerald-500' },
+  paid:      { badge: 'bg-teal-600 text-white',         dot: 'bg-teal-600',    bar: 'bg-teal-600' },
+  fail:      { badge: 'bg-rose-100 text-rose-700',      dot: 'bg-rose-500',    bar: 'bg-rose-400' }
+};
+const TABS = [
+  { key: 'dashboard',  label: 'Tổng quan', full: 'Tổng quan',             icon: 'layout-dashboard' },
+  { key: 'jobs',       label: 'Job',       full: 'Đầu việc tuyển dụng',   icon: 'briefcase' },
+  { key: 'pipeline',   label: 'Ứng viên',  full: 'Phễu ứng viên',         icon: 'users' },
+  { key: 'templates',  label: 'Mẫu',       full: 'Prompt & Tin nhắn mẫu', icon: 'message-square-text' },
+  { key: 'commission', label: 'Hoa hồng',  full: 'Sổ hoa hồng',           icon: 'wallet' }
+];
+
+/* =========================================================
+   TRẠNG THÁI ỨNG DỤNG
+   ========================================================= */
+let data = { jobs: [], candidates: [], templates: [], meta: { seeded: false, lastBackup: null } };
+let settings = { apiKey: '', model: DEFAULT_MODEL };
+const UI = {
+  tab: 'dashboard',
+  jobFilter: { q: '', status: '' },
+  pipe: { q: '', jobId: '', status: '', view: 'kanban' },
+  commFilter: ''
+};
+let aiState = null;
+
+/* =========================================================
+   TIỆN ÍCH
+   ========================================================= */
+const $ = (sel, root = document) => root.querySelector(sel);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+function esc(v) {
+  return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function ic(name, cls = 'w-4 h-4') { return `<i data-lucide="${name}" class="${cls}"></i>`; }
+function refreshIcons() { try { if (window.lucide) window.lucide.createIcons(); } catch (e) { console.warn(e); } }
+const nf = new Intl.NumberFormat('vi-VN');
+function money(n) { return nf.format(Math.round(Number(n) || 0)) + ' ₫'; }
+function moneyShort(n) {
+  n = Number(n) || 0;
+  if (Math.abs(n) >= 1e9) return (n / 1e9).toLocaleString('vi-VN', { maximumFractionDigits: 2 }) + ' tỷ';
+  if (Math.abs(n) >= 1e6) return (n / 1e6).toLocaleString('vi-VN', { maximumFractionDigits: 1 }) + ' tr';
+  return nf.format(n) + ' ₫';
+}
+function pad(n) { return String(n).padStart(2, '0'); }
+function toDateStr(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; }
+function todayStr() { return toDateStr(new Date()); }
+function parseDate(s) {
+  if (!s) return null;
+  const [y, m, d] = String(s).slice(0, 10).split('-').map(Number);
+  if (!y || !m || !d) return null;
+  return new Date(y, m - 1, d);
+}
+function addDays(s, n) { const d = parseDate(s); if (!d) return null; d.setDate(d.getDate() + Number(n || 0)); return toDateStr(d); }
+function diffDays(a, b) { const da = parseDate(a), db = parseDate(b); if (!da || !db) return 0; return Math.round((db - da) / 86400000); }
+function fmtDate(s) { const d = parseDate(s); return d ? `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}` : '—'; }
+const WEEKDAYS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+function fmtInterview(s) {
+  if (!s) return 'Chưa có lịch';
+  const date = s.slice(0, 10), time = s.length > 10 ? s.slice(11, 16) : '';
+  const dd = diffDays(todayStr(), date);
+  let label;
+  if (dd === 0) label = 'Hôm nay';
+  else if (dd === 1) label = 'Ngày mai';
+  else if (dd === -1) label = 'Hôm qua';
+  else { const d = parseDate(date); label = `${WEEKDAYS[d.getDay()]}, ${pad(d.getDate())}/${pad(d.getMonth() + 1)}`; }
+  return time ? `${label} · ${time}` : label;
+}
+function monthLabel() { const d = new Date(); return `T${d.getMonth() + 1}/${d.getFullYear()}`; }
+function phoneDigits(p) { return String(p || '').replace(/\D/g, ''); }
+function zaloLink(p) { const d = phoneDigits(p); return d ? `https://zalo.me/${d}` : '#'; }
+function fmtPhone(p) {
+  const d = phoneDigits(p);
+  if (d.length === 10) return `${d.slice(0, 4)} ${d.slice(4, 7)} ${d.slice(7)}`;
+  return p || '';
+}
+function safeUrl(u) {
+  const s = String(u || '').trim();
+  if (!s) return '';
+  if (/^https?:\/\//i.test(s)) return s;
+  if (/^[\w.-]+\.[a-z]{2,}/i.test(s)) return 'https://' + s;
+  return '';
+}
+function numOrNull(v) { if (v === '' || v === null || v === undefined) return null; const n = Number(String(v).replace(/[^\d.-]/g, '')); return isFinite(n) ? n : null; }
+function initials(name) {
+  const parts = String(name || '?').trim().split(/\s+/);
+  return ((parts.length > 1 ? parts[parts.length - 2][0] : '') + (parts[parts.length - 1][0] || '?')).toUpperCase();
+}
+
+/* ---------- Toast ---------- */
+function toast(msg, type = 'success') {
+  const root = $('#toast-root');
+  const styles = {
+    success: ['bg-slate-900 text-white', 'circle-check', 'text-emerald-400'],
+    error:   ['bg-rose-600 text-white', 'triangle-alert', 'text-white'],
+    info:    ['bg-slate-900 text-white', 'info', 'text-sky-300']
+  }[type] || ['bg-slate-900 text-white', 'info', 'text-sky-300'];
+  const el = document.createElement('div');
+  el.className = `pointer-events-auto flex items-center gap-2 rounded-2xl px-4 py-2.5 text-sm font-medium shadow-xl animate-toastIn ${styles[0]}`;
+  el.innerHTML = `${ic(styles[1], 'w-4 h-4 shrink-0 ' + styles[2])}<span>${esc(msg)}</span>`;
+  root.appendChild(el);
+  refreshIcons();
+  while (root.children.length > 3) root.firstChild.remove();
+  setTimeout(() => { el.style.transition = 'opacity .3s, transform .3s'; el.style.opacity = '0'; el.style.transform = 'translateY(8px)'; }, type === 'error' ? 4200 : 2200);
+  setTimeout(() => el.remove(), type === 'error' ? 4600 : 2600);
+}
+
+/* ---------- Copy ---------- */
+async function copyText(text, msg = 'Đã copy!') {
+  text = String(text ?? '');
+  if (!text.trim()) { toast('Không có nội dung để copy', 'error'); return; }
+  try {
+    if (navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(text);
+    else throw new Error('fallback');
+  } catch {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.top = '-1000px';
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+    try { document.execCommand('copy'); } catch { toast('Trình duyệt chặn copy, hãy copy thủ công', 'error'); ta.remove(); return; }
+    ta.remove();
+  }
+  toast(msg);
+}
+
+/* =========================================================
+   LƯU TRỮ
+   ========================================================= */
+function save(showError = true) {
+  try {
+    localStorage.setItem(LS_DATA, JSON.stringify(data));
+    return true;
+  } catch (e) {
+    console.error(e);
+    if (showError) toast('Không lưu được: bộ nhớ trình duyệt đầy hoặc bị chặn', 'error');
+    return false;
+  }
+}
+function saveSettings() { try { localStorage.setItem(LS_SETTINGS, JSON.stringify(settings)); } catch {} }
+function saveUI() { try { localStorage.setItem(LS_UI, JSON.stringify({ tab: UI.tab, pipeView: UI.pipe.view })); } catch {} }
+
+function normalizeData(d) {
+  d = d && typeof d === 'object' ? d : {};
+  return {
+    jobs: Array.isArray(d.jobs) ? d.jobs.filter(j => j && j.id) : [],
+    candidates: Array.isArray(d.candidates) ? d.candidates.filter(c => c && c.id).map(c => ({ ...c, status: STAGE_MAP[c.status] ? c.status : 'new' })) : [],
+    templates: Array.isArray(d.templates) ? d.templates.filter(t => t && t.id) : defaultTemplates(),
+    meta: { seeded: true, lastBackup: null, ...(d.meta || {}) }
+  };
+}
+
+function load() {
+  try {
+    const raw = localStorage.getItem(LS_DATA);
+    if (raw) {
+      data = normalizeData(JSON.parse(raw));
+    } else {
+      data = { jobs: [], candidates: [], templates: defaultTemplates(), meta: { seeded: true, lastBackup: null } };
+      seedSample();
+      save(false);
+    }
+  } catch (e) {
+    console.error(e);
+    data = { jobs: [], candidates: [], templates: defaultTemplates(), meta: { seeded: true, lastBackup: null } };
+    setTimeout(() => toast('Dữ liệu cũ bị lỗi, đã tạo dữ liệu trống', 'error'), 300);
+  }
+  try { settings = { ...settings, ...JSON.parse(localStorage.getItem(LS_SETTINGS) || '{}') }; } catch {}
+  if (!settings.model) settings.model = DEFAULT_MODEL;
+  try {
+    const u = JSON.parse(localStorage.getItem(LS_UI) || '{}');
+    if (TABS.some(t => t.key === u.tab)) UI.tab = u.tab;
+    if (u.pipeView === 'list' || u.pipeView === 'kanban') UI.pipe.view = u.pipeView;
+  } catch {}
+}
+
+/* ---------- Truy vấn ---------- */
+const getJob = id => data.jobs.find(j => j.id === id);
+const getCand = id => data.candidates.find(c => c.id === id);
+function jobWarranty(job) { return Number(job?.warrantyDays) === 60 ? 60 : 30; }
+function candWarranty(c) { return c.warrantyDays ? (Number(c.warrantyDays) === 60 ? 60 : 30) : jobWarranty(getJob(c.jobId)); }
+function commissionOf(c) {
+  if (c.commission !== null && c.commission !== undefined && c.commission !== '') return Number(c.commission) || 0;
+  return Number(getJob(c.jobId)?.commission) || 0;
+}
+function dueDateOf(c) { return c.onboardDate ? addDays(c.onboardDate, candWarranty(c)) : null; }
+function commStatus(c) {
+  if (c.status === 'paid') return 'paid';
+  const due = dueDateOf(c);
+  if (due && due <= todayStr()) return 'due';
+  return 'waiting';
+}
+const COMM_STATUS = {
+  waiting: { label: 'Chờ bảo hành',     cls: 'bg-amber-100 text-amber-800',     icon: 'hourglass' },
+  due:     { label: 'Đến hạn đối soát', cls: 'bg-rose-100 text-rose-700',       icon: 'bell-ring' },
+  paid:    { label: 'Đã nhận tiền',     cls: 'bg-emerald-100 text-emerald-700', icon: 'circle-check' }
+};
+function jobLabel(c) {
+  const j = getJob(c.jobId);
+  return j ? `${j.title}${j.company ? ' · ' + j.company : ''}` : (c.jobId ? '(Job đã xóa)' : 'Chưa gắn Job');
+}
+const hasSample = () => data.jobs.some(j => j.isSample) || data.candidates.some(c => c.isSample);
+
+/* =========================================================
+   DỮ LIỆU MẪU
+   ========================================================= */
+function defaultTemplates() {
+  return [
+    { id: 'tpl-p1', group: 'prompt', builtin: true, title: 'Viết lại JD thành bài đăng Facebook/Zalo thu hút',
+      content: `Bạn là chuyên gia viết content tuyển dụng cho thị trường Việt Nam.
+Hãy viết lại JD dưới đây thành một bài đăng tuyển dụng để đăng nhóm Facebook/Zalo, yêu cầu:
+- Dòng đầu: emoji + TÊN VỊ TRÍ + mức lương nổi bật (VD: 🔥 TUYỂN KẾ TOÁN TỔNG HỢP – LƯƠNG 15-18 TRIỆU)
+- 3-5 gạch đầu dòng quyền lợi hấp dẫn nhất, đặt TRƯỚC phần yêu cầu
+- Yêu cầu công việc rút gọn còn 3-5 ý, ngôn ngữ đời thường, không sáo rỗng
+- Ghi rõ địa điểm, thời gian làm việc
+- Kêu gọi hành động: inbox/Zalo [SỐ ĐIỆN THOẠI CỦA BẠN] kèm CV
+- Dưới 250 chữ, emoji vừa phải, không viết hoa cả câu
+- Không bịa thêm thông tin không có trong JD
+
+JD gốc:
+[DÁN JD VÀO ĐÂY]` },
+    { id: 'tpl-p2', group: 'prompt', builtin: true, title: 'Viết tin nhắn tiếp cận ứng viên lạnh',
+      content: `Bạn là headhunter chuyên nghiệp. Viết 3 phiên bản tin nhắn tiếp cận lần đầu (Zalo/LinkedIn/Facebook) gửi tới một ứng viên chưa từng quen biết, cho vị trí dưới đây.
+Yêu cầu:
+- Mỗi tin dưới 80 chữ, xưng "mình – bạn" (hoặc "em – anh/chị" nếu ứng viên cấp quản lý)
+- Câu đầu nhắc tới 1 điểm cụ thể trong hồ sơ ứng viên để cho thấy mình đã tìm hiểu kỹ
+- Nêu 1-2 điểm hấp dẫn nhất của vị trí (lương, thương hiệu, lộ trình thăng tiến)
+- Kết thúc bằng 1 câu hỏi mở, dễ trả lời, không gây áp lực
+- 3 phiên bản: (1) thân thiện, (2) chuyên nghiệp, (3) ngắn gọn nhất
+
+Thông tin vị trí: [TÊN VỊ TRÍ – CÔNG TY – MỨC LƯƠNG – ĐỊA ĐIỂM]
+Thông tin ứng viên: [TÓM TẮT HỒ SƠ / LINK PROFILE]` },
+    { id: 'tpl-p3', group: 'prompt', builtin: true, title: 'Tạo bộ câu hỏi phỏng vấn chuyên sâu',
+      content: `Bạn là chuyên gia phỏng vấn tuyển dụng nhiều năm kinh nghiệm. Dựa trên JD và CV dưới đây, hãy tạo bộ câu hỏi phỏng vấn sàng lọc qua điện thoại (15-20 phút) gồm:
+1. 3 câu kiểm tra kinh nghiệm thực tế (yêu cầu kể ví dụ cụ thể, có số liệu)
+2. 3 câu kiểm tra chuyên môn sát với yêu cầu JD
+3. 2 câu làm rõ các điểm rủi ro trong CV (nhảy việc, khoảng trống, lệch chuyên môn...)
+4. 2 câu về động lực, mức lương mong muốn, thời gian có thể nhận việc
+Với mỗi câu, ghi kèm "Câu trả lời tốt" và "Dấu hiệu cảnh báo" để người phỏng vấn đánh giá nhanh.
+
+JD:
+[DÁN JD VÀO ĐÂY]
+
+CV ứng viên:
+[DÁN NỘI DUNG CV VÀO ĐÂY]` },
+    { id: 'tpl-m1', group: 'message', builtin: true, title: 'Mời phỏng vấn',
+      content: `Chào [Tên ứng viên], mình là [Tên bạn] – tư vấn tuyển dụng.
+Chúc mừng bạn đã qua vòng hồ sơ vị trí [Vị trí] tại [Công ty] 🎉
+Lịch phỏng vấn của bạn:
+🕘 Thời gian: [Giờ], [Thứ], ngày [dd/mm/yyyy]
+📍 Hình thức/Địa điểm: [Địa chỉ hoặc link online]
+👤 Người phỏng vấn: [Tên – Chức danh]
+Bạn xác nhận giúp mình trước [thời hạn] nhé. Cần chuẩn bị gì thêm mình sẽ hỗ trợ bạn ạ!` },
+    { id: 'tpl-m2', group: 'message', builtin: true, title: 'Nhắc lịch trước phỏng vấn 1 ngày',
+      content: `Chào [Tên ứng viên], mình nhắc nhẹ lịch phỏng vấn vị trí [Vị trí] – [Công ty] vào [Giờ] ngày mai ([dd/mm]) nhé.
+📍 [Địa chỉ / link online]
+Một vài lưu ý: đến sớm 10 phút, mang theo CV bản in (nếu phỏng vấn trực tiếp), tìm hiểu trước về sản phẩm/dịch vụ của công ty.
+Nếu có thay đổi bạn báo mình sớm để mình sắp xếp lại giúp nhé. Chúc bạn phỏng vấn thật tốt! 💪` },
+    { id: 'tpl-m3', group: 'message', builtin: true, title: 'Thông báo nhận việc (Offer)',
+      content: `Chào [Tên ứng viên], chúc mừng bạn! 🎉
+[Công ty] đã quyết định gửi offer vị trí [Vị trí] cho bạn với thông tin:
+💰 Mức lương: [Mức lương]
+📅 Ngày bắt đầu: [dd/mm/yyyy]
+📍 Địa điểm: [Địa chỉ]
+Thư mời nhận việc chính thức sẽ được gửi qua email [email]. Bạn phản hồi xác nhận giúp mình trước [thời hạn] nhé.
+Rất vui được đồng hành cùng bạn, những ngày đầu có gì cần hỗ trợ cứ nhắn mình nha!` },
+    { id: 'tpl-m4', group: 'message', builtin: true, title: 'Từ chối khéo ứng viên',
+      content: `Chào [Tên ứng viên], cảm ơn bạn đã dành thời gian ứng tuyển và tham gia phỏng vấn vị trí [Vị trí] tại [Công ty].
+Sau khi cân nhắc, phía công ty đã chọn một ứng viên có kinh nghiệm sát hơn với yêu cầu hiện tại. Đây là quyết định khó vì hồ sơ của bạn có nhiều điểm sáng, đặc biệt là [điểm mạnh].
+Mình đã lưu hồ sơ của bạn và sẽ chủ động liên hệ ngay khi có vị trí phù hợp hơn. Chúc bạn sớm tìm được công việc ưng ý! 🍀` }
+  ];
+}
+
+function seedSample() {
+  const t = todayStr();
+  const now = new Date().toISOString();
+  const dom = new Date().getDate();
+  const jobs = [
+    { id: 's-j1', title: 'Kế toán tổng hợp', company: 'Công ty TNHH Thương mại Minh Phát', source: 'Recruitery', salary: '15 - 18 triệu', commission: 4000000, location: 'Cầu Giấy, Hà Nội', warrantyDays: 60, status: 'Đang tuyển', jdLink: 'https://example.com/jd/ke-toan-tong-hop',
+      jdText: `Mô tả công việc:
+- Hạch toán, kiểm tra chứng từ thu chi, mua bán hàng hóa
+- Lập báo cáo thuế GTGT, TNCN, TNDN hàng tháng/quý/năm
+- Lập báo cáo tài chính cuối năm, làm việc với cơ quan thuế, kiểm toán
+- Theo dõi công nợ phải thu, phải trả; đối chiếu ngân hàng
+Yêu cầu:
+- Tốt nghiệp CĐ/ĐH chuyên ngành Kế toán, Kiểm toán
+- Tối thiểu 3 năm kinh nghiệm kế toán tổng hợp, ưu tiên ngành thương mại
+- Thành thạo MISA, Excel; nắm vững luật thuế hiện hành
+- Cẩn thận, trung thực, chịu được áp lực cuối tháng
+Quyền lợi:
+- Lương 15-18 triệu + thưởng tháng 13, thưởng theo kết quả kinh doanh
+- BHXH đầy đủ, 12 ngày phép/năm, du lịch hằng năm
+- Làm việc T2-T6, sáng T7 nghỉ xen kẽ`,
+      postText: `🔥 TUYỂN KẾ TOÁN TỔNG HỢP – LƯƠNG 15-18 TRIỆU – CẦU GIẤY, HÀ NỘI
+
+💰 Quyền lợi:
+✅ Lương 15-18tr + thưởng tháng 13 + thưởng theo kết quả kinh doanh
+✅ BHXH full lương, 12 ngày phép, du lịch hằng năm
+✅ Làm T2-T6, thứ 7 nghỉ xen kẽ
+
+📌 Yêu cầu:
+• Từ 3 năm kinh nghiệm kế toán tổng hợp (ưu tiên ngành thương mại)
+• Dùng thạo MISA, Excel, nắm chắc luật thuế
+• Tự lập được BCTC năm, làm việc trực tiếp với thuế
+
+📍 Cầu Giấy, Hà Nội
+📩 Inbox hoặc Zalo 0901 000 000 kèm CV để được giới thiệu trực tiếp nhé!`,
+      isSample: true, createdAt: now },
+    { id: 's-j2', title: 'Nhân viên Kinh doanh B2B (Phần mềm)', company: 'SaaS Việt Solutions', source: 'Aniday', salary: '12 - 15 triệu + hoa hồng', commission: 5000000, location: 'Quận 7, TP.HCM', warrantyDays: 30, status: 'Đang tuyển', jdLink: '',
+      jdText: `Mô tả công việc:
+- Tìm kiếm, tiếp cận khách hàng doanh nghiệp SME có nhu cầu phần mềm quản lý bán hàng
+- Tư vấn, demo sản phẩm, đàm phán và chốt hợp đồng
+- Chăm sóc khách hàng sau bán, upsell gói dịch vụ
+Yêu cầu:
+- Tối thiểu 1 năm kinh nghiệm sales B2B (ưu tiên phần mềm, SaaS, giải pháp công nghệ)
+- Giao tiếp tốt, chủ động, chịu được áp lực doanh số
+- Có laptop, phương tiện đi lại
+Quyền lợi:
+- Lương cứng 12-15 triệu + hoa hồng 8-15% doanh số, thu nhập 25-40 triệu
+- Đào tạo bài bản về sản phẩm và kỹ năng bán hàng
+- Lộ trình lên Team Leader sau 12 tháng`,
+      postText: '', isSample: true, createdAt: now },
+    { id: 's-j3', title: 'Lập trình viên Java (Middle)', company: 'FinTech An Khang', source: 'Recruitery', salary: '25 - 35 triệu', commission: 10000000, location: 'Hà Nội (Hybrid)', warrantyDays: 60, status: 'Đang tuyển', jdLink: '',
+      jdText: `Mô tả công việc:
+- Phát triển và bảo trì hệ thống core banking, ví điện tử trên nền tảng Java Spring Boot, microservices
+- Thiết kế API, tối ưu hiệu năng, viết unit test
+- Phối hợp với BA, QA trong quy trình Agile/Scrum
+Yêu cầu:
+- 3+ năm kinh nghiệm Java, Spring Boot, JPA/Hibernate
+- Có kinh nghiệm với Kafka/RabbitMQ, Redis, PostgreSQL/Oracle
+- Hiểu biết Docker, Kubernetes là lợi thế; ưu tiên từng làm dự án tài chính ngân hàng
+- Đọc hiểu tài liệu tiếng Anh tốt
+Quyền lợi:
+- Lương 25-35 triệu, review lương 2 lần/năm, thưởng dự án
+- Hybrid 3 ngày tại văn phòng, bảo hiểm sức khỏe cao cấp`,
+      postText: '', isSample: true, createdAt: now },
+    { id: 's-j4', title: 'Chuyên viên Tuyển dụng', company: 'Chuỗi bán lẻ Hoa Sen Mart', source: 'TopCV', salary: '10 - 14 triệu', commission: 3000000, location: 'TP. Thủ Đức, TP.HCM', warrantyDays: 30, status: 'Tạm dừng', jdLink: '',
+      jdText: `Mô tả: Tuyển dụng nhân sự khối cửa hàng (thu ngân, bán hàng, quản lý cửa hàng) số lượng lớn; đăng tin, sàng lọc, phỏng vấn sơ vấn; tổ chức ngày hội tuyển dụng.
+Yêu cầu: 1-2 năm kinh nghiệm tuyển dụng mass/bán lẻ; giao tiếp tốt; sử dụng thành thạo các kênh TopCV, Facebook, Zalo.
+Quyền lợi: Lương 10-14 triệu + thưởng KPI; phụ cấp đi lại; BHXH đầy đủ.`,
+      postText: '', isSample: true, createdAt: now },
+    { id: 's-j5', title: 'Trưởng phòng Marketing', company: 'Biển Xanh Resort & Spa', source: 'Khách lẻ', salary: '35 - 45 triệu', commission: 15000000, location: 'Sơn Trà, Đà Nẵng', warrantyDays: 60, status: 'Đã chốt', jdLink: '',
+      jdText: `Mô tả: Xây dựng và triển khai chiến lược marketing tổng thể cho resort 5 sao; quản lý đội ngũ 6 người; quản lý ngân sách quảng cáo, kênh OTA, social, PR; phối hợp phòng Sales tăng công suất phòng.
+Yêu cầu: 5+ năm kinh nghiệm marketing, trong đó 2+ năm quản lý; ưu tiên ngành khách sạn/du lịch; tiếng Anh giao tiếp tốt.
+Quyền lợi: Lương 35-45 triệu + thưởng KPI; chỗ ở cho chuyên gia ngoại tỉnh; nghỉ dưỡng miễn phí tại hệ thống.`,
+      postText: '', isSample: true, createdAt: now }
+  ];
+  const paidOffset = Math.min(3, dom - 1);
+  const mk = (o) => ({ email: '', cvLink: '', experienceYears: null, strengths: '', weaknesses: '', questions: '', notes: '', interviewDate: '', onboardDate: '', warrantyDays: null, commission: null, paidDate: null, isSample: true, createdAt: now, updatedAt: now, ...o });
+  const cands = [
+    mk({ id: 's-c1', name: 'Nguyễn Thị Thu Hà', phone: '0912345601', email: 'thuha.kt@example.com', jobId: 's-j1', status: 'interview', score: 8.5, experienceYears: 5, interviewDate: `${t}T14:00`,
+      strengths: '• 5 năm kế toán tổng hợp ngành phân phối\n• Thành thạo MISA, tự lập BCTC năm\n• Từng làm việc trực tiếp với kiểm toán Big4',
+      weaknesses: '• Đã chuyển 3 công ty trong 5 năm\n• Lương kỳ vọng 18 triệu – sát trần',
+      questions: '1. Vì sao chị rời công ty gần nhất sau 1,5 năm?\n2. Chị đã xử lý quyết toán thuế TNDN có điều chỉnh chi phí không hợp lệ như thế nào?',
+      notes: 'Ứng viên chủ động, đã confirm lịch qua Zalo.' }),
+    mk({ id: 's-c2', name: 'Trần Minh Quân', phone: '0987654302', jobId: 's-j2', status: 'interview', score: 7, experienceYears: 2, interviewDate: `${addDays(t, 1)}T09:30`,
+      strengths: '• 2 năm sales phần mềm POS\n• Vượt KPI 4/6 quý gần nhất\n• Giao tiếp tự tin, có sẵn tệp khách SME',
+      weaknesses: '• Chưa từng bán gói giá trị lớn trên 100 triệu',
+      questions: '1. Kể về hợp đồng lớn nhất bạn từng chốt?\n2. Quy trình tìm khách mới của bạn mỗi tuần như thế nào?' }),
+    mk({ id: 's-c3', name: 'Lê Hoàng Phúc', phone: '0903111203', email: 'phuc.lh@example.com', jobId: 's-j3', status: 'sent', score: 8, experienceYears: 4,
+      strengths: '• 4 năm Java Spring Boot, microservices\n• Có kinh nghiệm Kafka, Redis\n• Từng làm dự án ví điện tử',
+      weaknesses: '• Chưa có kinh nghiệm Kubernetes thực tế',
+      questions: '1. Bạn xử lý giao dịch trùng lặp (idempotency) trong hệ thống thanh toán thế nào?\n2. Bạn đã tối ưu query chậm nào gần đây?' }),
+    mk({ id: 's-c4', name: 'Phạm Ngọc Anh', phone: '0938222304', jobId: 's-j4', status: 'new', score: 6.5, experienceYears: 1.5,
+      strengths: '• 1,5 năm tuyển dụng mass ngành F&B\n• Quen kênh Facebook, Zalo\n• Năng động, giao tiếp tốt',
+      weaknesses: '• Chưa có kinh nghiệm tổ chức job fair\n• Nhà ở xa (Bình Tân)' }),
+    mk({ id: 's-c5', name: 'Võ Thanh Tùng', phone: '0976333405', jobId: 's-j2', status: 'onboard', score: 7.5, experienceYears: 3, onboardDate: addDays(t, -25), warrantyDays: 30,
+      notes: 'Đi làm từ ngày đầu, phản hồi tốt từ khách.' }),
+    mk({ id: 's-c6', name: 'Đặng Thùy Linh', phone: '0945444506', jobId: 's-j1', status: 'onboard', score: 9, experienceYears: 6, onboardDate: addDays(t, -62), warrantyDays: 60,
+      notes: 'Đã qua thử việc. Cần gửi đề nghị thanh toán cho Recruitery.' }),
+    mk({ id: 's-c7', name: 'Bùi Quốc Huy', phone: '0918555607', jobId: 's-j5', status: 'paid', score: 9, experienceYears: 8, onboardDate: addDays(t, -70), warrantyDays: 60, paidDate: addDays(t, -paidOffset),
+      notes: 'Khách đã chuyển khoản đủ hoa hồng.' }),
+    mk({ id: 's-c8', name: 'Ngô Bảo Trâm', phone: '0909666708', jobId: 's-j3', status: 'offer', score: 8, experienceYears: 3.5,
+      notes: 'Đã nhận offer 32 triệu, dự kiến đi làm sau 2 tuần.' }),
+    mk({ id: 's-c9', name: 'Hoàng Văn Nam', phone: '0977777809', jobId: 's-j3', status: 'fail', score: 5, experienceYears: 2,
+      weaknesses: '• Kỹ năng microservices còn yếu khi phỏng vấn kỹ thuật', notes: 'Fail vòng technical.' })
+  ];
+  data.jobs.push(...jobs);
+  data.candidates.push(...cands);
+}
+
+/* =========================================================
+   KHUNG GIAO DIỆN
+   ========================================================= */
+function renderToolbar() {
+  const noKey = !settings.apiKey;
+  const sample = hasSample();
+  $('#toolbar').innerHTML = `
+    ${installPrompt ? `<button class="icon-btn md:w-auto md:px-3 md:gap-1.5 text-indigo-700 bg-indigo-50 hover:bg-indigo-100" data-action="install-app" title="Cài HH Desk như ứng dụng">
+      ${ic('monitor-down', 'w-5 h-5')}<span class="hidden md:inline text-sm font-semibold">Cài app</span>
+    </button>` : ''}
+    <button class="icon-btn md:w-auto md:px-3 md:gap-1.5 relative" data-action="open-settings" title="Cài đặt AI">
+      ${ic('sparkles', 'w-5 h-5 text-fuchsia-600')}<span class="hidden md:inline text-sm font-medium">Cài đặt AI</span>
+      ${noKey ? '<span class="absolute top-1.5 right-1.5 md:static w-2 h-2 rounded-full bg-rose-500"></span>' : ''}
+    </button>
+    <button class="icon-btn md:w-auto md:px-3 md:gap-1.5" data-action="backup" title="Backup (Xuất JSON)">
+      ${ic('download', 'w-5 h-5')}<span class="hidden md:inline text-sm font-medium">Backup</span>
+    </button>
+    <button class="icon-btn md:w-auto md:px-3 md:gap-1.5" data-action="restore" title="Restore (Nhập JSON)">
+      ${ic('upload', 'w-5 h-5')}<span class="hidden md:inline text-sm font-medium">Restore</span>
+    </button>
+    ${sample ? `<button class="icon-btn md:w-auto md:px-3 md:gap-1.5 text-rose-600 hover:bg-rose-50" data-action="clear-sample" title="Xóa dữ liệu mẫu">
+      ${ic('trash-2', 'w-5 h-5')}<span class="hidden lg:inline text-sm font-medium">Xóa dữ liệu mẫu</span>
+    </button>` : ''}`;
+}
+
+function tabBadge(key) {
+  if (key === 'dashboard') {
+    const n = reminderCount();
+    return n ? `<span class="badge bg-rose-500 text-white">${n}</span>` : '';
+  }
+  if (key === 'commission') {
+    const n = data.candidates.filter(c => c.status === 'onboard' && commStatus(c) === 'due').length;
+    return n ? `<span class="badge bg-rose-500 text-white">${n}</span>` : '';
+  }
+  return '';
+}
+
+function renderNav() {
+  $('#top-nav-inner').innerHTML = TABS.map(t => {
+    const on = UI.tab === t.key;
+    return `<button data-action="tab" data-tab="${t.key}" class="relative flex items-center gap-2 px-3.5 py-3 text-sm font-medium transition ${on ? 'text-indigo-700' : 'text-slate-500 hover:text-slate-800'}">
+      ${ic(t.icon, 'w-4 h-4')}${t.full}${tabBadge(t.key)}
+      ${on ? '<span class="absolute left-2 right-2 -bottom-px h-0.5 rounded-full bg-indigo-600"></span>' : ''}
+    </button>`;
+  }).join('');
+  $('#bottom-nav-inner').innerHTML = TABS.map(t => {
+    const on = UI.tab === t.key;
+    const b = tabBadge(t.key);
+    return `<button data-action="tab" data-tab="${t.key}" class="relative flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] font-medium ${on ? 'text-indigo-700' : 'text-slate-500'}">
+      <span class="relative grid place-items-center w-12 h-7 rounded-full ${on ? 'bg-indigo-100' : ''}">${ic(t.icon, 'w-5 h-5')}
+        ${b ? `<span class="absolute -top-1 right-0">${b}</span>` : ''}</span>
+      ${t.label}
+    </button>`;
+  }).join('');
+}
+
+function renderFab() {
+  const fab = $('#fab');
+  const map = { jobs: ['add-job', 'plus', 'Thêm Job'], pipeline: ['add-candidate', 'user-plus', 'Thêm ứng viên'] };
+  const cfg = map[UI.tab];
+  if (!cfg) { fab.classList.add('hidden'); return; }
+  fab.classList.remove('hidden');
+  fab.dataset.action = cfg[0];
+  fab.title = cfg[2];
+  fab.innerHTML = ic(cfg[1], 'w-6 h-6');
+}
+
+const VIEWS = {
+  dashboard: renderDashboard,
+  jobs: renderJobs,
+  pipeline: renderPipeline,
+  templates: renderTemplates,
+  commission: renderCommission
+};
+
+function render() {
+  renderToolbar();
+  renderNav();
+  $('#view').innerHTML = VIEWS[UI.tab]();
+  renderFab();
+  refreshIcons();
+}
+
+function setTab(key) {
+  if (!VIEWS[key]) return;
+  UI.tab = key;
+  saveUI();
+  render();
+  window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
+}
+
+function pageHeader(title, sub, actions = '') {
+  return `<div class="flex flex-wrap items-end gap-3 mb-4">
+    <div class="min-w-0 flex-1">
+      <h1 class="text-xl sm:text-2xl font-bold text-slate-900">${title}</h1>
+      ${sub ? `<p class="text-sm text-slate-500 mt-0.5">${sub}</p>` : ''}
+    </div>
+    ${actions ? `<div class="flex flex-wrap gap-2">${actions}</div>` : ''}
+  </div>`;
+}
+
+function emptyState(icon, title, sub, action = '') {
+  return `<div class="card p-8 text-center">
+    <div class="mx-auto w-14 h-14 rounded-2xl bg-indigo-50 text-indigo-600 grid place-items-center mb-3">${ic(icon, 'w-7 h-7')}</div>
+    <div class="font-semibold text-slate-800">${title}</div>
+    <div class="text-sm text-slate-500 mt-1">${sub}</div>
+    ${action ? `<div class="mt-4">${action}</div>` : ''}
+  </div>`;
+}
+
+function scoreBadge(score, size = 'sm') {
+  if (score === null || score === undefined || score === '') return `<span class="badge bg-slate-100 text-slate-400">—/10</span>`;
+  const s = Number(score);
+  const cls = s >= 8 ? 'bg-emerald-100 text-emerald-700' : s >= 6 ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-700';
+  if (size === 'lg') return `<div class="shrink-0 w-14 h-14 rounded-2xl grid place-items-center ${cls}"><div class="text-center leading-none"><div class="text-xl font-bold">${s}</div><div class="text-[10px] opacity-70">/10</div></div></div>`;
+  return `<span class="badge ${cls}">${ic('star', 'w-3 h-3')}${s}/10</span>`;
+}
+function stageBadge(key) { const s = STAGE_MAP[key] || STAGE_MAP.new; return `<span class="badge ${STAGE_STYLE[s.key].badge}">${s.label}</span>`; }
+function phoneActions(phone, compact = false) {
+  if (!phoneDigits(phone)) return '';
+  return `<a href="${esc(zaloLink(phone))}" target="_blank" rel="noopener" class="${compact ? 'icon-btn-sm' : 'btn-soft btn-sm'} !text-sky-700 ${compact ? 'hover:!bg-sky-50' : '!bg-sky-50 hover:!bg-sky-100'}" title="Chat Zalo">${ic('message-circle', 'w-4 h-4')}${compact ? '' : 'Zalo'}</a>
+    <button data-action="copy-phone" data-phone="${esc(phoneDigits(phone))}" class="${compact ? 'icon-btn-sm' : 'btn-ghost btn-sm'}" title="Copy SĐT">${ic('copy', 'w-4 h-4')}${compact ? '' : 'Copy SĐT'}</button>`;
+}
+
+/* =========================================================
+   TAB 1: DASHBOARD
+   ========================================================= */
+function computeKpis() {
+  const t = todayStr(), ym = t.slice(0, 7);
+  const k = { activeJobs: 0, totalJobs: data.jobs.length, totalCv: data.candidates.length, cvThisMonth: 0, waitingInterview: 0, onboarded: 0,
+    expectedMonth: 0, expectedCount: 0, pendingAll: 0, receivedMonth: 0, receivedCount: 0 };
+  k.activeJobs = data.jobs.filter(j => j.status === 'Đang tuyển').length;
+  for (const c of data.candidates) {
+    if ((c.createdAt || '').slice(0, 7) === ym) k.cvThisMonth++;
+    if (c.status === 'interview') k.waitingInterview++;
+    if (c.status === 'onboard' || c.status === 'paid') k.onboarded++;
+    if (c.status === 'onboard') {
+      const amt = commissionOf(c);
+      k.pendingAll += amt;
+      const due = dueDateOf(c);
+      if (due && (due.slice(0, 7) === ym || due < t)) { k.expectedMonth += amt; k.expectedCount++; }
+    }
+    if (c.status === 'paid' && (c.paidDate || '').slice(0, 7) === ym) { k.receivedMonth += commissionOf(c); k.receivedCount++; }
+  }
+  return k;
+}
+
+function interviewReminders() {
+  const t = todayStr(), limit = addDays(t, 7), past = addDays(t, -3);
+  return data.candidates
+    .filter(c => c.status === 'interview')
+    .map(c => ({ c, date: (c.interviewDate || '').slice(0, 10) }))
+    .filter(x => !x.date || (x.date >= past && x.date <= limit))
+    .sort((a, b) => (a.c.interviewDate || '9999').localeCompare(b.c.interviewDate || '9999'));
+}
+function warrantyReminders() {
+  const t = todayStr(), limit = addDays(t, 7);
+  return data.candidates
+    .filter(c => c.status === 'onboard' && c.onboardDate)
+    .map(c => ({ c, due: dueDateOf(c) }))
+    .filter(x => x.due && x.due <= limit)
+    .sort((a, b) => a.due.localeCompare(b.due));
+}
+function reminderCount() {
+  const t = todayStr();
+  const iv = data.candidates.filter(c => c.status === 'interview' && (c.interviewDate || '').slice(0, 10) === t).length;
+  const due = data.candidates.filter(c => c.status === 'onboard' && commStatus(c) === 'due').length;
+  return iv + due;
+}
+
+function kpiCard(icon, color, label, value, sub = '', action = '') {
+  const colors = {
+    indigo: 'bg-indigo-50 text-indigo-600', sky: 'bg-sky-50 text-sky-600', amber: 'bg-amber-50 text-amber-600',
+    emerald: 'bg-emerald-50 text-emerald-600', violet: 'bg-violet-50 text-violet-600', teal: 'bg-teal-50 text-teal-600'
+  };
+  return `<button ${action} class="card p-3.5 sm:p-4 text-left hover:shadow-md hover:border-indigo-200 transition active:scale-[.99]">
+    <div class="flex items-center gap-2 mb-2">
+      <span class="w-8 h-8 rounded-xl grid place-items-center ${colors[color]}">${ic(icon, 'w-4 h-4')}</span>
+      <span class="text-xs font-medium text-slate-500 leading-tight">${label}</span>
+    </div>
+    <div class="text-xl sm:text-2xl font-bold text-slate-900 truncate">${value}</div>
+    ${sub ? `<div class="text-[11px] text-slate-500 mt-0.5 truncate">${sub}</div>` : ''}
+  </button>`;
+}
+
+function renderDashboard() {
+  const k = computeKpis();
+  const ivs = interviewReminders();
+  const wrs = warrantyReminders();
+  const t = todayStr();
+
+  const counts = Object.fromEntries(STAGES.map(s => [s.key, 0]));
+  data.candidates.forEach(c => counts[c.status] = (counts[c.status] || 0) + 1);
+  const maxCount = Math.max(1, ...Object.values(counts));
+
+  const lastBackup = data.meta.lastBackup;
+  const daysSinceBackup = lastBackup ? diffDays(lastBackup.slice(0, 10), t) : null;
+  const realData = data.candidates.some(c => !c.isSample) || data.jobs.some(j => !j.isSample);
+  const backupBanner = realData && (daysSinceBackup === null || daysSinceBackup >= 7) ? `
+    <div class="card p-3 mb-4 flex items-center gap-3 border-amber-200 bg-amber-50/60">
+      <span class="w-9 h-9 rounded-xl bg-amber-100 text-amber-700 grid place-items-center shrink-0">${ic('database', 'w-4 h-4')}</span>
+      <div class="text-sm text-amber-900 flex-1">${daysSinceBackup === null ? 'Bạn chưa sao lưu dữ liệu lần nào.' : `Đã ${daysSinceBackup} ngày chưa sao lưu.`} Dữ liệu chỉ nằm trong trình duyệt này — nên Backup định kỳ.</div>
+      <button class="btn-ghost btn-sm" data-action="backup">${ic('download', 'w-3.5 h-3.5')}Backup</button>
+    </div>` : '';
+
+  const sampleBanner = hasSample() ? `
+    <div class="card p-3 mb-4 flex items-center gap-3 border-indigo-200 bg-indigo-50/60">
+      <span class="w-9 h-9 rounded-xl bg-indigo-100 text-indigo-700 grid place-items-center shrink-0">${ic('flask-conical', 'w-4 h-4')}</span>
+      <div class="text-sm text-indigo-900 flex-1">Đang hiển thị <b>dữ liệu mẫu</b> để bạn dùng thử. Khi sẵn sàng làm thật, bấm “Xóa dữ liệu mẫu” — dữ liệu bạn tự nhập vẫn được giữ.</div>
+      <button class="btn-ghost btn-sm !text-rose-600" data-action="clear-sample">${ic('trash-2', 'w-3.5 h-3.5')}<span class="hidden sm:inline">Xóa dữ liệu mẫu</span><span class="sm:hidden">Xóa</span></button>
+    </div>` : '';
+
+  const ivHtml = ivs.length ? ivs.map(({ c, date }) => {
+    const isToday = date === t, isPast = date && date < t, noDate = !date;
+    const tag = noDate ? '<span class="badge bg-slate-100 text-slate-600">Chưa có lịch</span>'
+      : isPast ? '<span class="badge bg-rose-100 text-rose-700">Đã qua – cập nhật kết quả</span>'
+      : isToday ? '<span class="badge bg-amber-500 text-white">Hôm nay</span>' : '';
+    return `<div class="flex items-center gap-3 py-2.5 border-b border-slate-100 last:border-0">
+      <div class="w-10 h-10 rounded-xl ${isToday ? 'bg-amber-100 text-amber-800' : 'bg-slate-100 text-slate-600'} grid place-items-center font-semibold text-xs shrink-0">${esc(initials(c.name))}</div>
+      <div class="min-w-0 flex-1">
+        <button data-action="edit-candidate" data-id="${c.id}" class="font-semibold text-sm text-slate-800 hover:text-indigo-600 truncate block max-w-full text-left">${esc(c.name)}</button>
+        <div class="text-xs text-slate-500 truncate">${esc(jobLabel(c))}</div>
+        <div class="text-xs font-medium ${isToday ? 'text-amber-700' : 'text-slate-600'} mt-0.5 flex items-center gap-1 flex-wrap">${ic('clock', 'w-3 h-3')}${esc(fmtInterview(c.interviewDate))} ${tag}</div>
+      </div>
+      <div class="flex items-center gap-0.5">${phoneActions(c.phone, true)}</div>
+    </div>`;
+  }).join('') : `<div class="text-sm text-slate-500 py-6 text-center">Không có lịch phỏng vấn trong 7 ngày tới 🎉</div>`;
+
+  const wrHtml = wrs.length ? wrs.map(({ c, due }) => {
+    const left = diffDays(t, due);
+    const tag = left < 0 ? `<span class="badge bg-rose-500 text-white">Quá hạn ${-left} ngày</span>`
+      : left === 0 ? '<span class="badge bg-rose-500 text-white">Đến hạn hôm nay</span>'
+      : `<span class="badge bg-amber-100 text-amber-800">Còn ${left} ngày</span>`;
+    return `<div class="flex items-center gap-3 py-2.5 border-b border-slate-100 last:border-0">
+      <div class="w-10 h-10 rounded-xl ${left <= 0 ? 'bg-rose-100 text-rose-700' : 'bg-emerald-50 text-emerald-700'} grid place-items-center shrink-0">${ic(left <= 0 ? 'bell-ring' : 'shield-check', 'w-5 h-5')}</div>
+      <div class="min-w-0 flex-1">
+        <button data-action="edit-candidate" data-id="${c.id}" class="font-semibold text-sm text-slate-800 hover:text-indigo-600 truncate block max-w-full text-left">${esc(c.name)}</button>
+        <div class="text-xs text-slate-500 truncate">${esc(jobLabel(c))}</div>
+        <div class="text-xs text-slate-600 mt-0.5 flex items-center gap-1 flex-wrap">BH ${candWarranty(c)} ngày · đến hạn ${fmtDate(due)} ${tag}</div>
+      </div>
+      <div class="text-right shrink-0">
+        <div class="text-sm font-bold text-emerald-700">${moneyShort(commissionOf(c))}</div>
+        <button class="text-[11px] font-semibold text-indigo-600 hover:underline mt-0.5" data-action="mark-paid" data-id="${c.id}">Đã nhận tiền</button>
+      </div>
+    </div>`;
+  }).join('') : `<div class="text-sm text-slate-500 py-6 text-center">Chưa có ca nào sắp đến hạn đối soát</div>`;
+
+  return `
+  ${pageHeader('Xin chào 👋', `Hôm nay ${WEEKDAYS[new Date().getDay()]}, ${fmtDate(t)} · ${reminderCount() ? `<b class="text-rose-600">${reminderCount()} việc cần xử lý hôm nay</b>` : 'chưa có việc gấp'}`,
+    `<button class="btn-ai" data-action="open-ai">${ic('sparkles', 'w-4 h-4')}Sàng lọc CV bằng AI</button>`)}
+  ${iosInstallBanner()}${sampleBanner}${backupBanner}
+  <div class="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3 mb-4">
+    ${kpiCard('briefcase', 'indigo', 'Job đang tuyển', k.activeJobs, `trên tổng ${k.totalJobs} job`, 'data-action="tab" data-tab="jobs"')}
+    ${kpiCard('file-text', 'sky', 'Tổng CV đã nhận', k.totalCv, `${k.cvThisMonth} CV mới trong ${monthLabel()}`, 'data-action="tab" data-tab="pipeline"')}
+    ${kpiCard('calendar-clock', 'amber', 'Chờ phỏng vấn', k.waitingInterview, 'ứng viên đang hẹn PV', 'data-action="goto-stage" data-stage="interview"')}
+    ${kpiCard('user-check', 'emerald', 'Đã nhận việc', k.onboarded, 'Onboard + đã nhận HH', 'data-action="tab" data-tab="commission"')}
+    ${kpiCard('hourglass', 'violet', `HH dự kiến ${monthLabel()}`, moneyShort(k.expectedMonth), `${k.expectedCount} ca · tổng đang chờ ${moneyShort(k.pendingAll)}`, 'data-action="tab" data-tab="commission"')}
+    ${kpiCard('wallet', 'teal', `HH thực nhận ${monthLabel()}`, moneyShort(k.receivedMonth), `${k.receivedCount} ca đã chuyển khoản`, 'data-action="tab" data-tab="commission"')}
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
+    <section class="card p-4 min-w-0">
+      <div class="flex items-center gap-2 mb-1">
+        <span class="w-8 h-8 rounded-xl bg-amber-50 text-amber-600 grid place-items-center">${ic('alarm-clock', 'w-4 h-4')}</span>
+        <h2 class="font-semibold text-slate-800 flex-1">Lịch phỏng vấn sắp tới</h2>
+        <span class="text-xs text-slate-500">7 ngày</span>
+      </div>
+      ${ivHtml}
+    </section>
+    <section class="card p-4 min-w-0">
+      <div class="flex items-center gap-2 mb-1">
+        <span class="w-8 h-8 rounded-xl bg-emerald-50 text-emerald-600 grid place-items-center">${ic('shield-check', 'w-4 h-4')}</span>
+        <h2 class="font-semibold text-slate-800 flex-1">Sắp hết bảo hành – đòi hoa hồng</h2>
+        <span class="text-xs text-slate-500">≤ 7 ngày</span>
+      </div>
+      ${wrHtml}
+    </section>
+  </div>
+
+  <section class="card p-4 min-w-0">
+    <div class="flex items-center gap-2 mb-3">
+      <span class="w-8 h-8 rounded-xl bg-indigo-50 text-indigo-600 grid place-items-center">${ic('filter', 'w-4 h-4')}</span>
+      <h2 class="font-semibold text-slate-800 flex-1">Phễu ứng viên</h2>
+      <button class="btn-ghost btn-sm" data-action="tab" data-tab="pipeline">Xem phễu ${ic('arrow-right', 'w-3.5 h-3.5')}</button>
+    </div>
+    <div class="space-y-2">
+      ${STAGES.map(s => `<button data-action="goto-stage" data-stage="${s.key}" class="w-full flex items-center gap-3 group">
+        <span class="w-28 sm:w-40 text-left text-xs sm:text-sm text-slate-600 group-hover:text-indigo-700 truncate">${s.label}</span>
+        <span class="flex-1 h-6 bg-slate-100 rounded-lg overflow-hidden"><span class="block h-full ${STAGE_STYLE[s.key].bar} rounded-lg transition-all" style="width:${counts[s.key] ? Math.max(6, counts[s.key] / maxCount * 100) : 0}%"></span></span>
+        <span class="w-8 text-right text-sm font-semibold text-slate-700">${counts[s.key]}</span>
+      </button>`).join('')}
+    </div>
+  </section>`;
+}
+
+/* =========================================================
+   TAB 2: JOB BOARD
+   ========================================================= */
+function renderJobs() {
+  const counts = Object.fromEntries(JOB_STATUSES.map(s => [s, data.jobs.filter(j => j.status === s).length]));
+  return `
+  ${pageHeader('Đầu việc tuyển dụng', `${data.jobs.length} job · ${counts['Đang tuyển']} đang tuyển`,
+    `<button class="btn-ai" data-action="quick-job">${ic('wand-sparkles', 'w-4 h-4')}Dán JD nhanh</button>
+     <button class="btn-primary hidden md:inline-flex" data-action="add-job">${ic('plus', 'w-4 h-4')}Thêm Job</button>`)}
+  <div class="flex flex-col sm:flex-row gap-2 mb-4">
+    <div class="relative flex-1">
+      <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">${ic('search', 'w-4 h-4')}</span>
+      <input class="input !pl-9" placeholder="Tìm vị trí, công ty, địa điểm..." value="${esc(UI.jobFilter.q)}" data-input="job-search">
+    </div>
+    <div class="flex gap-1.5 overflow-x-auto no-scrollbar">
+      <button class="${UI.jobFilter.status === '' ? 'chip-on' : 'chip-off'}" data-action="job-filter" data-status="">Tất cả · ${data.jobs.length}</button>
+      ${JOB_STATUSES.map(s => `<button class="${UI.jobFilter.status === s ? 'chip-on' : 'chip-off'}" data-action="job-filter" data-status="${esc(s)}">${s} · ${counts[s]}</button>`).join('')}
+    </div>
+  </div>
+  <div id="jobs-list">${jobsListHtml()}</div>`;
+}
+
+function jobsListHtml() {
+  const q = UI.jobFilter.q.trim().toLowerCase();
+  const order = { 'Đang tuyển': 0, 'Tạm dừng': 1, 'Đã chốt': 2 };
+  const list = data.jobs
+    .filter(j => !UI.jobFilter.status || j.status === UI.jobFilter.status)
+    .filter(j => !q || [j.title, j.company, j.location, j.source, j.salary].join(' ').toLowerCase().includes(q))
+    .sort((a, b) => (order[a.status] ?? 9) - (order[b.status] ?? 9) || (b.createdAt || '').localeCompare(a.createdAt || ''));
+  if (!data.jobs.length) return emptyState('briefcase', 'Chưa có job nào', 'Thêm job đầu tiên để bắt đầu quản lý ứng viên và hoa hồng.', `<button class="btn-primary" data-action="add-job">${ic('plus', 'w-4 h-4')}Thêm Job</button>`);
+  if (!list.length) return emptyState('search-x', 'Không tìm thấy job phù hợp', 'Thử từ khóa hoặc bộ lọc khác.');
+  return `<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">${list.map(jobCard).join('')}</div>`;
+}
+
+function jobCard(j) {
+  const cands = data.candidates.filter(c => c.jobId === j.id);
+  const onb = cands.filter(c => c.status === 'onboard' || c.status === 'paid').length;
+  const link = safeUrl(j.jdLink);
+  return `<article class="card p-4 flex flex-col min-w-0">
+    <div class="flex items-start gap-2">
+      <div class="min-w-0 flex-1">
+        <h3 class="font-semibold text-slate-900 leading-snug">${esc(j.title)}</h3>
+        <div class="text-xs text-slate-500 mt-0.5 flex items-center gap-1.5 flex-wrap">
+          ${j.company ? `<span class="truncate max-w-[14rem]">${esc(j.company)}</span>` : ''}
+          ${j.source ? `<span class="badge bg-indigo-50 text-indigo-700">${esc(j.source)}</span>` : ''}
+        </div>
+      </div>
+      <select class="text-xs font-semibold rounded-lg border px-2 py-1 ${JOB_STATUS_STYLE[j.status] || ''}" data-change="job-status" data-id="${j.id}" aria-label="Trạng thái job">
+        ${JOB_STATUSES.map(s => `<option ${s === j.status ? 'selected' : ''}>${s}</option>`).join('')}
+      </select>
+    </div>
+    <div class="grid grid-cols-2 gap-x-3 gap-y-1.5 mt-3 text-sm">
+      <div class="flex items-center gap-1.5 text-slate-600 min-w-0">${ic('banknote', 'w-4 h-4 text-slate-400 shrink-0')}<span class="truncate">${esc(j.salary || 'Thỏa thuận')}</span></div>
+      <div class="flex items-center gap-1.5 font-semibold text-emerald-700 min-w-0">${ic('circle-dollar-sign', 'w-4 h-4 shrink-0')}<span class="truncate">${money(j.commission)}</span></div>
+      <div class="flex items-center gap-1.5 text-slate-600 min-w-0">${ic('map-pin', 'w-4 h-4 text-slate-400 shrink-0')}<span class="truncate">${esc(j.location || '—')}</span></div>
+      <div class="flex items-center gap-1.5 text-slate-600 min-w-0">${ic('shield-check', 'w-4 h-4 text-slate-400 shrink-0')}<span class="truncate">BH ${jobWarranty(j)} ngày</span></div>
+    </div>
+    <button class="mt-2 text-xs text-slate-500 hover:text-indigo-600 text-left flex items-center gap-1" data-action="goto-job-candidates" data-id="${j.id}">
+      ${ic('users', 'w-3.5 h-3.5')}${cands.length} ứng viên · ${onb} đã nhận việc ${ic('chevron-right', 'w-3 h-3')}
+    </button>
+    <div class="mt-3 rounded-xl bg-slate-50 border border-slate-100 p-3 flex-1">
+      <div class="flex items-center gap-2 mb-1.5">
+        <span class="text-xs font-semibold text-slate-600 flex-1 flex items-center gap-1">${ic('megaphone', 'w-3.5 h-3.5')}Bài đăng tuyển</span>
+        ${j.postText ? `<button class="btn-primary btn-sm" data-action="copy-post" data-id="${j.id}">${ic('copy', 'w-3.5 h-3.5')}Copy bài đăng</button>` : ''}
+      </div>
+      ${j.postText ? `<div class="text-[13px] text-slate-700 whitespace-pre-line line-clamp-4">${esc(j.postText)}</div>`
+        : `<div class="text-xs text-slate-400">Chưa có bài đăng. Bấm <b>Sửa</b> để dán hoặc <b>viết bằng AI</b> từ JD.</div>`}
+    </div>
+    <div class="flex items-center gap-1.5 mt-3 flex-wrap">
+      <button class="btn-soft btn-sm" data-action="open-ai" data-job="${j.id}">${ic('sparkles', 'w-3.5 h-3.5')}Sàng lọc CV</button>
+      ${link ? `<a class="btn-ghost btn-sm" href="${esc(link)}" target="_blank" rel="noopener">${ic('external-link', 'w-3.5 h-3.5')}JD gốc</a>` : ''}
+      <span class="flex-1"></span>
+      <button class="icon-btn-sm" data-action="dup-job" data-id="${j.id}" title="Nhân bản">${ic('copy-plus', 'w-4 h-4')}</button>
+      <button class="icon-btn-sm" data-action="edit-job" data-id="${j.id}" title="Sửa">${ic('pencil', 'w-4 h-4')}</button>
+      <button class="icon-btn-sm hover:!text-rose-600 hover:!bg-rose-50" data-action="delete-job" data-id="${j.id}" title="Xóa">${ic('trash-2', 'w-4 h-4')}</button>
+    </div>
+  </article>`;
+}
+
+function openJobForm(id, opts = {}) {
+  const j = id ? getJob(id) : null;
+  const src = opts.from ? getJob(opts.from) : null;
+  const blank = { title: '', company: '', source: '', salary: '', commission: '', location: '', warrantyDays: 30, status: 'Đang tuyển', jdLink: '', jdText: '', postText: '' };
+  const v = j || (src ? { ...blank, ...src, status: 'Đang tuyển' } : blank);
+  const showQuick = !j && !src;
+  qfFiles = [];
+  openModal({
+    title: j ? 'Sửa Job' : src ? `Nhân bản Job` : 'Thêm Job mới',
+    size: 'sm:max-w-2xl',
+    body: `<form id="job-form" data-form="job" data-id="${j ? j.id : ''}" class="space-y-3">
+      ${src ? `<div class="rounded-xl bg-indigo-50 border border-indigo-100 px-3 py-2 text-xs text-indigo-800 flex items-center gap-1.5">${ic('copy-plus', 'w-3.5 h-3.5 shrink-0')}Đã chép mọi thông tin từ “${esc(src.title)}”. Sửa phần khác biệt rồi bấm Lưu để tạo Job mới.</div>` : ''}
+      ${quickFillBox(showQuick)}
+      <div><label class="label">Tên vị trí *</label><input class="input" name="title" required value="${esc(v.title)}" placeholder="VD: Kế toán tổng hợp"></div>
+      <div class="grid sm:grid-cols-2 gap-3">
+        <div><label class="label">Công ty</label><input class="input" name="company" value="${esc(v.company)}" placeholder="Tên công ty khách hàng"></div>
+        <div><label class="label">Nguồn job</label><input class="input" name="source" list="source-list" value="${esc(v.source)}" placeholder="Recruitery, Aniday, TopCV...">
+          <datalist id="source-list">${JOB_SOURCES.map(s => `<option value="${esc(s)}">`).join('')}</datalist></div>
+      </div>
+      <div class="grid sm:grid-cols-2 gap-3">
+        <div><label class="label">Mức lương</label><input class="input" name="salary" value="${esc(v.salary)}" placeholder="VD: 15 - 18 triệu"></div>
+        <div><label class="label">Hoa hồng (VNĐ)</label><input class="input" name="commission" type="number" min="0" step="100000" inputmode="numeric" value="${esc(v.commission ?? '')}" placeholder="VD: 5000000"></div>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+        <div class="col-span-2 sm:col-span-1"><label class="label">Địa điểm</label><input class="input" name="location" value="${esc(v.location)}" placeholder="Quận/Thành phố"></div>
+        <div><label class="label">Bảo hành</label><select class="input" name="warrantyDays">
+          <option value="30" ${jobWarranty(v) === 30 ? 'selected' : ''}>30 ngày</option><option value="60" ${jobWarranty(v) === 60 ? 'selected' : ''}>60 ngày</option></select></div>
+        <div><label class="label">Trạng thái</label><select class="input" name="status">${JOB_STATUSES.map(s => `<option ${s === v.status ? 'selected' : ''}>${s}</option>`).join('')}</select></div>
+      </div>
+      <div><label class="label">Link JD gốc</label><input class="input" name="jdLink" type="url" value="${esc(v.jdLink)}" placeholder="https://..."></div>
+      <div><label class="label">Nội dung JD gốc <span class="font-normal text-slate-400">(AI dùng để chấm điểm CV)</span></label>
+        <textarea class="input min-h-[140px]" name="jdText" rows="6" placeholder="Dán mô tả công việc, yêu cầu, quyền lợi...">${esc(v.jdText)}</textarea></div>
+      <div>
+        <div class="flex items-center gap-2 mb-1">
+          <label class="label !mb-0 flex-1">Bài đăng tuyển đã viết lại</label>
+          <button type="button" class="btn-soft btn-sm" data-action="ai-write-post">${ic('wand-sparkles', 'w-3.5 h-3.5')}Viết bằng AI</button>
+          <button type="button" class="btn-ghost btn-sm" data-action="copy-field" data-field="postText">${ic('copy', 'w-3.5 h-3.5')}Copy</button>
+        </div>
+        <textarea class="input min-h-[160px]" name="postText" rows="8" placeholder="Bài đăng tối ưu để đăng nhóm Facebook/Zalo...">${esc(v.postText)}</textarea>
+      </div>
+    </form>`,
+    footer: `<button class="btn-ghost" data-action="close-modal">Hủy</button><button class="btn-primary" type="submit" form="job-form">${ic('save', 'w-4 h-4')}${src ? 'Tạo Job mới' : 'Lưu Job'}</button>`
+  });
+  if (opts.focusQuick) setTimeout(() => $('#qf-text')?.focus(), 80);
+  if (src) setTimeout(() => { const t = $('#job-form [name="title"]'); if (t) { t.focus(); t.select(); } }, 80);
+}
+
+/* ---------- Tự điền Job bằng AI ---------- */
+let qfFiles = [];
+const QF_MAX_FILES = 5, QF_MAX_MB = 15;
+
+function quickFillBox(open) {
+  return `<details id="qf-box" class="group rounded-2xl border border-fuchsia-200 bg-gradient-to-br from-indigo-50 to-fuchsia-50 p-3" ${open ? 'open' : ''}>
+    <summary class="cursor-pointer list-none flex items-center gap-2 select-none [&::-webkit-details-marker]:hidden">
+      <span class="w-8 h-8 rounded-xl bg-white text-fuchsia-600 grid place-items-center shadow-sm shrink-0">${ic('sparkles', 'w-4 h-4')}</span>
+      <span class="flex-1 min-w-0">
+        <span class="block font-semibold text-sm text-slate-900">Tự điền bằng AI</span>
+        <span class="block text-xs text-slate-500 truncate">Dán JD, thả PDF hoặc ảnh chụp tin tuyển dụng – AI điền hết các ô bên dưới</span>
+      </span>
+      <span class="text-slate-400 transition group-open:rotate-180">${ic('chevron-down', 'w-4 h-4')}</span>
+    </summary>
+    <div class="mt-3 space-y-2">
+      <textarea id="qf-text" class="input min-h-[110px] !bg-white" rows="5" placeholder="Dán nội dung JD / tin tuyển dụng (copy từ Recruitery, Aniday, TopCV, tin nhắn Zalo...).&#10;Mẹo: dán thẳng ảnh chụp màn hình vào đây bằng Ctrl+V."></textarea>
+      <div id="qf-drop" data-action="qf-pick" class="rounded-xl border-2 border-dashed border-indigo-200 bg-white/70 hover:bg-white px-3 py-2.5 text-xs text-slate-600 flex items-center gap-2 cursor-pointer transition">
+        ${ic('image-up', 'w-5 h-5 text-indigo-500 shrink-0')}
+        <span>Thả <b>ảnh chụp</b> hoặc <b>file PDF</b> JD vào đây, hoặc bấm để chọn (tối đa ${QF_MAX_FILES} file)</span>
+      </div>
+      <input type="file" id="qf-file" accept="image/*,application/pdf,.pdf" multiple class="hidden">
+      <div id="qf-files" class="flex flex-wrap gap-1.5"></div>
+      <div class="flex items-center gap-2 flex-wrap pt-0.5">
+        <label class="flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer"><input type="checkbox" id="qf-post" class="w-4 h-4 accent-indigo-600" checked>Viết luôn bài đăng tuyển</label>
+        <span class="flex-1"></span>
+        <button type="button" class="btn-ai btn-sm !py-2 !px-3.5" data-action="qf-run">${ic('wand-sparkles', 'w-4 h-4')}Tự điền</button>
+      </div>
+    </div>
+  </details>`;
+}
+
+function qfAddFiles(fileList) {
+  let added = 0;
+  for (const file of Array.from(fileList || [])) {
+    const isImg = /^image\//.test(file.type);
+    const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
+    if (!isImg && !isPdf) { toast(`Bỏ qua "${file.name}" – chỉ nhận ảnh hoặc PDF`, 'error'); continue; }
+    if (file.size > QF_MAX_MB * 1024 * 1024) { toast(`"${file.name}" quá ${QF_MAX_MB}MB`, 'error'); continue; }
+    if (qfFiles.length >= QF_MAX_FILES) { toast(`Tối đa ${QF_MAX_FILES} file mỗi lần`, 'error'); break; }
+    qfFiles.push({ id: uid(), file, name: file.name || 'anh-dan.png', isImg, url: isImg ? URL.createObjectURL(file) : '' });
+    added++;
+  }
+  if (added) { const box = $('#qf-box'); if (box) box.open = true; }
+  renderQfFiles();
+}
+
+function renderQfFiles() {
+  const el = $('#qf-files'); if (!el) return;
+  el.innerHTML = qfFiles.map(f => `<span class="inline-flex items-center gap-1.5 rounded-lg bg-white border border-slate-200 pl-1 pr-1 py-1 text-xs text-slate-700 max-w-full">
+      ${f.isImg ? `<img src="${f.url}" alt="" class="w-7 h-7 rounded object-cover">` : `<span class="w-7 h-7 rounded bg-rose-50 text-rose-600 grid place-items-center">${ic('file-text', 'w-4 h-4')}</span>`}
+      <span class="truncate max-w-[10rem]">${esc(f.name)}</span>
+      <button type="button" class="icon-btn-sm !w-6 !h-6" data-action="qf-remove" data-fid="${f.id}" title="Bỏ">${ic('x', 'w-3.5 h-3.5')}</button>
+    </span>`).join('');
+  refreshIcons();
+}
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(',')[1] || '');
+    r.onerror = () => reject(new Error('Không đọc được file'));
+    r.readAsDataURL(file);
+  });
+}
+
+const JOB_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    title: { type: 'STRING' }, company: { type: 'STRING' }, source: { type: 'STRING' },
+    salary: { type: 'STRING' }, commission: { type: 'NUMBER' }, commissionNote: { type: 'STRING' },
+    location: { type: 'STRING' }, warrantyDays: { type: 'INTEGER' },
+    jdText: { type: 'STRING' }, postText: { type: 'STRING' }
+  },
+  required: ['title', 'company', 'source', 'salary', 'commission', 'commissionNote', 'location', 'warrantyDays', 'jdText', 'postText'],
+  propertyOrdering: ['title', 'company', 'source', 'salary', 'commission', 'commissionNote', 'location', 'warrantyDays', 'jdText', 'postText']
+};
+
+async function qfRun(btn) {
+  const form = $('#job-form'); if (!form) return;
+  if (!settings.apiKey) { toast('Cần nhập Gemini API Key trước', 'error'); openSettings(); return; }
+  const pasted = ($('#qf-text')?.value || '').trim();
+  if (!pasted && !qfFiles.length) { toast('Dán nội dung JD hoặc thả ảnh/PDF trước đã', 'error'); $('#qf-text')?.focus(); return; }
+  const wantPost = !!$('#qf-post')?.checked;
+  const old = btn.innerHTML;
+  btn.disabled = true; btn.innerHTML = `${ic('loader-circle', 'w-4 h-4 animate-spin')}Đang đọc...`; refreshIcons();
+  try {
+    const parts = [];
+    if (pasted) parts.push({ text: `NỘI DUNG DÁN VÀO:\n${pasted.slice(0, 30000)}` });
+    for (const f of qfFiles) {
+      if (!f.isImg) {
+        let txt = '';
+        try { txt = await extractPdfText(f.file); } catch {}
+        if (txt.replace(/\s/g, '').length >= 80) { parts.push({ text: `NỘI DUNG FILE PDF "${f.name}":\n${txt.slice(0, 30000)}` }); continue; }
+        parts.push({ inlineData: { mimeType: 'application/pdf', data: await fileToBase64(f.file) } });
+      } else {
+        parts.push({ inlineData: { mimeType: f.file.type || 'image/png', data: await fileToBase64(f.file) } });
+      }
+    }
+    const postGuide = (data.templates.find(t => t.id === 'tpl-p1')?.content || defaultTemplates()[0].content)
+      .replace(/JD gốc:\s*\[DÁN JD VÀO ĐÂY\]\s*$/, '').trim();
+    parts.unshift({ text: `Trích xuất thông tin tin tuyển dụng từ nội dung, ảnh hoặc PDF bên dưới để điền form quản lý job của một CTV tuyển dụng (headhunter freelance) tại Việt Nam. Nếu có nhiều nguồn, gộp lại thành MỘT job. Trả về JSON:
+- title: tên vị trí ngắn gọn (VD "Kế toán tổng hợp"), không kèm lương/địa điểm
+- company: tên công ty tuyển; nếu giấu tên thì mô tả ngắn (VD "Công ty FDI ngành điện tử"); rỗng nếu không có
+- source: nền tảng nguồn job nếu nhận ra được (Recruitery, Aniday, TopCV, LinkedIn, Facebook...), rỗng nếu không rõ
+- salary: mức lương ngắn gọn (VD "15 - 20 triệu", "Thỏa thuận", "1.500 - 2.000 USD")
+- commission: tiền hoa hồng / thưởng giới thiệu trả cho CTV, đơn vị VNĐ, số nguyên (VD "thưởng 5tr" → 5000000). Nếu tính theo % hoặc theo số tháng lương thì quy đổi theo mức lương trung bình. 0 nếu không có thông tin
+- commissionNote: giải thích ngắn nếu hoa hồng phải quy đổi hoặc có điều kiện; rỗng nếu không
+- location: địa điểm làm việc ngắn gọn (VD "Cầu Giấy, Hà Nội")
+- warrantyDays: số ngày bảo hành ứng viên nếu có nêu (30 hoặc 60); 0 nếu không nêu
+- jdText: toàn bộ nội dung JD đã làm sạch, giữ đủ ý, chia mục "Mô tả công việc:", "Yêu cầu:", "Quyền lợi:", "Thông tin khác:" dạng gạch đầu dòng "- ". KHÔNG đưa thông tin hoa hồng/bảo hành của CTV vào đây
+- postText: ${wantPost ? `bài đăng tuyển Facebook/Zalo theo hướng dẫn sau:\n${postGuide}` : 'chuỗi rỗng'}
+Chỉ dùng thông tin có trong nguồn, không bịa. Viết tiếng Việt.` });
+    const r = await callGemini({
+      system: 'Bạn là trợ lý nhập liệu tuyển dụng chính xác, đọc tốt cả ảnh chụp màn hình tiếng Việt.',
+      user: parts, json: true, schema: JOB_SCHEMA, temperature: 0.3
+    });
+    const filled = qfApply(form, r, wantPost);
+    const box = $('#qf-box'); if (box) box.open = false;
+    $('#modal-body')?.scrollTo({ top: 0, behavior: 'smooth' });
+    toast(filled ? `AI đã điền ${filled} ô – kiểm tra lại rồi bấm Lưu` : 'AI không tìm thấy thông tin nào để điền', filled ? 'success' : 'error');
+    if (r.commissionNote && String(r.commissionNote).trim()) setTimeout(() => toast(`Hoa hồng: ${String(r.commissionNote).trim()}`, 'info'), 600);
+  } catch (e) {
+    toast(e.message || 'Lỗi gọi AI', 'error');
+  } finally {
+    if (btn.isConnected) { btn.disabled = false; btn.innerHTML = old; refreshIcons(); }
+  }
+}
+
+function qfApply(form, r, wantPost) {
+  let n = 0;
+  const set = (name, val) => {
+    const el = form.elements[name];
+    if (!el || val === undefined || val === null) return;
+    val = String(val).trim();
+    if (!val) return;
+    el.value = val;
+    el.classList.add('!border-emerald-400', '!bg-emerald-50/60');
+    setTimeout(() => el.isConnected && el.classList.remove('!border-emerald-400', '!bg-emerald-50/60'), 3500);
+    n++;
+  };
+  set('title', r.title);
+  set('company', r.company);
+  if (r.source) {
+    const known = JOB_SOURCES.find(s => s.toLowerCase() === String(r.source).trim().toLowerCase());
+    set('source', known || r.source);
+  }
+  set('salary', r.salary);
+  const com = Math.round(Number(r.commission));
+  if (isFinite(com) && com > 0) set('commission', com);
+  set('location', r.location);
+  if (Number(r.warrantyDays) === 30 || Number(r.warrantyDays) === 60) set('warrantyDays', Number(r.warrantyDays));
+  set('jdText', r.jdText);
+  if (wantPost) set('postText', r.postText);
+  return n;
+}
+
+function submitJob(form) {
+  const fd = new FormData(form);
+  const id = form.dataset.id;
+  const obj = {
+    title: String(fd.get('title') || '').trim(),
+    company: String(fd.get('company') || '').trim(),
+    source: String(fd.get('source') || '').trim(),
+    salary: String(fd.get('salary') || '').trim(),
+    commission: numOrNull(fd.get('commission')) || 0,
+    location: String(fd.get('location') || '').trim(),
+    warrantyDays: Number(fd.get('warrantyDays')) === 60 ? 60 : 30,
+    status: JOB_STATUSES.includes(fd.get('status')) ? fd.get('status') : 'Đang tuyển',
+    jdLink: String(fd.get('jdLink') || '').trim(),
+    jdText: String(fd.get('jdText') || '').trim(),
+    postText: String(fd.get('postText') || '').trim()
+  };
+  if (!obj.title) { toast('Vui lòng nhập tên vị trí', 'error'); return; }
+  if (id) { const j = getJob(id); if (j) Object.assign(j, obj, { updatedAt: new Date().toISOString() }); }
+  else data.jobs.unshift({ id: uid(), ...obj, createdAt: new Date().toISOString() });
+  if (save()) { closeModal(true); render(); toast(id ? 'Đã lưu thay đổi Job' : 'Đã thêm Job mới'); }
+}
+
+function deleteJob(id) {
+  const j = getJob(id); if (!j) return;
+  const n = data.candidates.filter(c => c.jobId === id).length;
+  if (!confirm(`Xóa job "${j.title}"?${n ? `\n\n${n} ứng viên đang gắn với job này vẫn được giữ lại (hiển thị "Job đã xóa").` : ''}`)) return;
+  data.jobs = data.jobs.filter(x => x.id !== id);
+  save(); render(); toast('Đã xóa Job');
+}
+
+async function aiWritePost(btn) {
+  const form = $('#job-form'); if (!form) return;
+  if (!settings.apiKey) { toast('Cần nhập Gemini API Key trước', 'error'); openSettings(); return; }
+  const fd = new FormData(form);
+  const jd = String(fd.get('jdText') || '').trim();
+  if (jd.length < 30) { toast('Hãy dán nội dung JD gốc trước khi viết bài', 'error'); form.jdText.focus(); return; }
+  const tpl = data.templates.find(t => t.id === 'tpl-p1')?.content || defaultTemplates()[0].content;
+  const info = `Vị trí: ${fd.get('title') || ''}\nCông ty: ${fd.get('company') || '(giấu tên)'}\nMức lương: ${fd.get('salary') || 'Thỏa thuận'}\nĐịa điểm: ${fd.get('location') || ''}\n\n${jd}`;
+  const prompt = tpl.replace('[DÁN JD VÀO ĐÂY]', info) + '\n\nChỉ trả về nội dung bài đăng, không giải thích thêm. Nếu không có số điện thoại thì giữ nguyên chỗ trống [SỐ ĐIỆN THOẠI CỦA BẠN].';
+  const old = btn.innerHTML;
+  btn.disabled = true; btn.innerHTML = `${ic('loader-circle', 'w-3.5 h-3.5 animate-spin')}Đang viết...`; refreshIcons();
+  try {
+    const text = await callGemini({ system: 'Bạn là chuyên gia content tuyển dụng tại Việt Nam, viết tiếng Việt tự nhiên, hấp dẫn, trung thực.', user: prompt, json: false, temperature: 0.8 });
+    form.postText.value = String(text).trim();
+    toast('AI đã viết xong bài đăng');
+  } catch (e) {
+    toast(e.message || 'Lỗi gọi AI', 'error');
+  } finally {
+    if (btn.isConnected) { btn.disabled = false; btn.innerHTML = old; refreshIcons(); }
+  }
+}
+
+/* =========================================================
+   TAB 3: PIPELINE
+   ========================================================= */
+function renderPipeline() {
+  const jobsOpts = data.jobs.map(j => `<option value="${j.id}" ${UI.pipe.jobId === j.id ? 'selected' : ''}>${esc(j.title)}${j.company ? ' – ' + esc(j.company) : ''}</option>`).join('');
+  return `
+  ${pageHeader('Phễu ứng viên', `${data.candidates.length} ứng viên · ${data.candidates.filter(c => !['paid', 'fail'].includes(c.status)).length} đang xử lý`,
+    `<button class="btn-ai" data-action="open-ai">${ic('sparkles', 'w-4 h-4')}Sàng lọc PDF CV bằng AI</button>
+     <button class="btn-primary hidden md:inline-flex" data-action="add-candidate">${ic('user-plus', 'w-4 h-4')}Thêm ứng viên</button>`)}
+  <div class="card p-2.5 mb-3 grid grid-cols-2 md:grid-cols-[1fr_14rem_12rem_auto] gap-2">
+    <div class="relative col-span-2 md:col-span-1">
+      <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">${ic('search', 'w-4 h-4')}</span>
+      <input class="input !pl-9" placeholder="Tìm theo tên, SĐT, email..." value="${esc(UI.pipe.q)}" data-input="pipe-search">
+    </div>
+    <select class="input" data-change="pipe-job"><option value="">Tất cả Job</option>${jobsOpts}</select>
+    <select class="input" data-change="pipe-status"><option value="">Tất cả trạng thái</option>
+      ${STAGES.map(s => `<option value="${s.key}" ${UI.pipe.status === s.key ? 'selected' : ''}>${s.label}</option>`).join('')}</select>
+    <div class="col-span-2 md:col-span-1 flex rounded-xl bg-slate-100 p-1">
+      <button class="flex-1 md:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium ${UI.pipe.view === 'kanban' ? 'bg-white shadow text-indigo-700' : 'text-slate-500'}" data-action="pipe-view" data-view="kanban">${ic('columns-3', 'w-4 h-4')}Kanban</button>
+      <button class="flex-1 md:flex-none inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium ${UI.pipe.view === 'list' ? 'bg-white shadow text-indigo-700' : 'text-slate-500'}" data-action="pipe-view" data-view="list">${ic('list', 'w-4 h-4')}Danh sách</button>
+    </div>
+  </div>
+  <div id="pipe-list">${pipeListHtml()}</div>`;
+}
+
+function filteredCandidates() {
+  const q = UI.pipe.q.trim().toLowerCase();
+  const qd = phoneDigits(q);
+  return data.candidates.filter(c => {
+    if (UI.pipe.jobId && c.jobId !== UI.pipe.jobId) return false;
+    if (UI.pipe.status && c.status !== UI.pipe.status) return false;
+    if (!q) return true;
+    if ([c.name, c.email].join(' ').toLowerCase().includes(q)) return true;
+    return qd.length >= 3 && phoneDigits(c.phone).includes(qd);
+  });
+}
+
+function pipeListHtml() {
+  if (!data.candidates.length) return emptyState('users', 'Phễu đang trống', 'Thêm ứng viên thủ công hoặc kéo thả nhiều PDF CV để AI chấm điểm tự động.',
+    `<div class="flex gap-2 justify-center flex-wrap"><button class="btn-ai" data-action="open-ai">${ic('sparkles', 'w-4 h-4')}Sàng lọc CV bằng AI</button><button class="btn-ghost" data-action="add-candidate">${ic('user-plus', 'w-4 h-4')}Thêm thủ công</button></div>`);
+  const list = filteredCandidates();
+  const hasFilter = UI.pipe.q || UI.pipe.jobId || UI.pipe.status;
+  const clearBtn = hasFilter ? `<button class="btn-ghost btn-sm" data-action="pipe-clear">${ic('x', 'w-3.5 h-3.5')}Bỏ lọc</button>` : '';
+  if (!list.length) return emptyState('search-x', 'Không có ứng viên phù hợp bộ lọc', 'Thử đổi từ khóa, job hoặc trạng thái.', clearBtn);
+
+  if (UI.pipe.view === 'list') {
+    const sorted = [...list].sort((a, b) => (b.updatedAt || '').localeCompare(a.updatedAt || ''));
+    return `${hasFilter ? `<div class="flex items-center gap-2 mb-2 text-sm text-slate-500">${list.length} kết quả ${clearBtn}</div>` : ''}
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">${sorted.map(c => candCard(c, true)).join('')}</div>`;
+  }
+  const stages = UI.pipe.status ? STAGES.filter(s => s.key === UI.pipe.status) : STAGES;
+  return `${hasFilter ? `<div class="flex items-center gap-2 mb-2 text-sm text-slate-500">${list.length} kết quả ${clearBtn}</div>` : ''}
+  <div class="flex gap-3 overflow-x-auto thin-scroll snap-x snap-mandatory pb-3 -mx-3 px-3 sm:mx-0 sm:px-0">
+    ${stages.map(s => {
+      const items = list.filter(c => c.status === s.key).sort((a, b) => (Number(b.score) || 0) - (Number(a.score) || 0));
+      return `<section class="snap-start shrink-0 w-[84vw] sm:w-72 rounded-2xl bg-slate-200/50 p-2 flex flex-col max-h-[calc(100vh-15rem)] min-h-[8rem]">
+        <header class="flex items-center gap-2 px-1.5 py-1.5">
+          <span class="w-2.5 h-2.5 rounded-full ${STAGE_STYLE[s.key].dot}"></span>
+          <h3 class="text-sm font-semibold text-slate-700 flex-1 truncate">${s.label}</h3>
+          <span class="badge bg-white text-slate-600">${items.length}</span>
+        </header>
+        <div class="space-y-2 overflow-y-auto thin-scroll pr-0.5 flex-1">
+          ${items.length ? items.map(c => candCard(c, false)).join('') : '<div class="text-xs text-slate-400 text-center py-6">Trống</div>'}
+        </div>
+      </section>`;
+    }).join('')}
+  </div>`;
+}
+
+function candCard(c, showStage) {
+  const idx = FLOW.indexOf(c.status);
+  const next = idx >= 0 && idx < FLOW.length - 1 ? FLOW[idx + 1] : null;
+  const extra = [];
+  if (c.status === 'interview') extra.push(`<div class="text-xs font-medium ${c.interviewDate && c.interviewDate.slice(0, 10) === todayStr() ? 'text-amber-700' : 'text-slate-600'} flex items-center gap-1">${ic('calendar-clock', 'w-3.5 h-3.5')}${esc(fmtInterview(c.interviewDate))}</div>`);
+  if ((c.status === 'onboard' || c.status === 'paid') && c.onboardDate) extra.push(`<div class="text-xs text-slate-600 flex items-center gap-1">${ic('briefcase', 'w-3.5 h-3.5')}Đi làm ${fmtDate(c.onboardDate)} · HH ${moneyShort(commissionOf(c))}</div>`);
+  if (c.experienceYears !== null && c.experienceYears !== undefined && c.experienceYears !== '') extra.push(`<div class="text-xs text-slate-500 flex items-center gap-1">${ic('award', 'w-3.5 h-3.5')}${esc(c.experienceYears)} năm kinh nghiệm</div>`);
+  const firstStrength = String(c.strengths || '').split('\n').map(s => s.replace(/^[•\-\s]+/, '')).filter(Boolean)[0];
+  return `<article class="bg-white rounded-xl border border-slate-200 p-3 shadow-sm hover:shadow-md transition min-w-0">
+    <div class="flex items-start gap-2">
+      <button data-action="edit-candidate" data-id="${c.id}" class="min-w-0 flex-1 text-left">
+        <div class="font-semibold text-sm text-slate-900 hover:text-indigo-600 truncate">${esc(c.name)}</div>
+        <div class="text-xs text-slate-500 truncate">${esc(jobLabel(c))}</div>
+      </button>
+      ${scoreBadge(c.score)}
+    </div>
+    ${showStage ? `<div class="mt-1.5">${stageBadge(c.status)}</div>` : ''}
+    ${extra.length ? `<div class="mt-2 space-y-1">${extra.join('')}</div>` : ''}
+    ${firstStrength && !['onboard', 'paid'].includes(c.status) ? `<div class="mt-1.5 text-xs text-emerald-700 flex items-start gap-1">${ic('thumbs-up', 'w-3.5 h-3.5 mt-px shrink-0')}<span class="line-clamp-2">${esc(firstStrength)}</span></div>` : ''}
+    ${phoneDigits(c.phone) ? `<div class="mt-2 flex items-center gap-1">
+      <span class="text-xs text-slate-600 flex items-center gap-1 flex-1 min-w-0">${ic('phone', 'w-3.5 h-3.5 shrink-0')}<span class="truncate">${esc(fmtPhone(c.phone))}</span></span>
+      ${phoneActions(c.phone, true)}
+    </div>` : ''}
+    <div class="mt-2 pt-2 border-t border-slate-100 flex items-center gap-1.5">
+      <select class="input-sm !text-xs flex-1 min-w-0" data-change="cand-status" data-id="${c.id}" aria-label="Trạng thái">
+        ${STAGES.map(s => `<option value="${s.key}" ${s.key === c.status ? 'selected' : ''}>${s.label}</option>`).join('')}
+      </select>
+      ${next ? `<button class="btn-soft btn-sm !px-2" data-action="cand-next" data-id="${c.id}" title="Chuyển sang: ${esc(STAGE_MAP[next].label)}">${ic('arrow-right', 'w-4 h-4')}</button>` : ''}
+    </div>
+  </article>`;
+}
+
+function setCandidateStatus(id, status) {
+  const c = getCand(id); if (!c || !STAGE_MAP[status]) return;
+  const t = todayStr();
+  const prev = c.status;
+  c.status = status;
+  c.updatedAt = new Date().toISOString();
+  let msg = `Đã chuyển ${c.name} → ${STAGE_MAP[status].label}`;
+  if ((status === 'onboard' || status === 'paid') && !c.onboardDate) { c.onboardDate = t; msg += ' (ngày đi làm = hôm nay)'; }
+  if (status === 'paid' && !c.paidDate) c.paidDate = t;
+  if (status !== 'paid') c.paidDate = null;
+  if (!c.warrantyDays && (status === 'onboard' || status === 'paid')) c.warrantyDays = jobWarranty(getJob(c.jobId));
+  save();
+  render();
+  toast(msg);
+  if (status === 'interview' && !c.interviewDate && prev !== 'interview') {
+    setTimeout(() => { openCandidateForm(c.id, 'interviewDate'); toast('Nhập lịch phỏng vấn để được nhắc việc', 'info'); }, 150);
+  }
+}
+
+function openCandidateForm(id, focusField) {
+  const c = id ? getCand(id) : null;
+  const v = c || { name: '', phone: '', email: '', jobId: UI.pipe.jobId || '', cvLink: '', score: '', experienceYears: '', strengths: '', weaknesses: '', questions: '', notes: '', status: 'new', interviewDate: '', onboardDate: '', warrantyDays: null, commission: null };
+  const job = getJob(v.jobId);
+  const cv = safeUrl(v.cvLink);
+  openModal({
+    title: c ? 'Hồ sơ ứng viên' : 'Thêm ứng viên',
+    size: 'sm:max-w-2xl',
+    body: `${c ? `<div class="flex items-center gap-3 mb-4 p-3 rounded-2xl bg-slate-50 border border-slate-100">
+        ${scoreBadge(c.score, 'lg')}
+        <div class="min-w-0 flex-1">
+          <div class="font-semibold text-slate-900 truncate">${esc(c.name)}</div>
+          <div class="text-xs text-slate-500 truncate">${esc(jobLabel(c))}</div>
+          <div class="mt-1">${stageBadge(c.status)}</div>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-1">${phoneActions(c.phone, true)}${cv ? `<a class="icon-btn-sm" href="${esc(cv)}" target="_blank" rel="noopener" title="Mở CV">${ic('file-text', 'w-4 h-4')}</a>` : ''}</div>
+      </div>` : ''}
+    <form id="cand-form" data-form="candidate" data-id="${c ? c.id : ''}" class="space-y-3">
+      <div class="grid sm:grid-cols-2 gap-3">
+        <div><label class="label">Họ tên *</label><input class="input" name="name" required value="${esc(v.name)}" placeholder="Nguyễn Văn A"></div>
+        <div><label class="label">SĐT / Zalo</label><input class="input" name="phone" type="tel" inputmode="tel" value="${esc(v.phone)}" placeholder="09xx xxx xxx"></div>
+      </div>
+      <div class="grid sm:grid-cols-2 gap-3">
+        <div><label class="label">Email</label><input class="input" name="email" type="email" value="${esc(v.email)}" placeholder="email@..."></div>
+        <div><label class="label">Link CV</label><input class="input" name="cvLink" value="${esc(v.cvLink)}" placeholder="Google Drive, TopCV..."></div>
+      </div>
+      <div class="grid sm:grid-cols-2 gap-3">
+        <div><label class="label">Vị trí ứng tuyển</label><select class="input" name="jobId" data-change="cand-form-job"><option value="">— Chưa gắn Job —</option>
+          ${data.jobs.map(j => `<option value="${j.id}" ${j.id === v.jobId ? 'selected' : ''}>${esc(j.title)}${j.company ? ' – ' + esc(j.company) : ''}</option>`).join('')}
+          ${v.jobId && !job ? `<option value="${esc(v.jobId)}" selected>(Job đã xóa)</option>` : ''}</select></div>
+        <div><label class="label">Trạng thái</label><select class="input" name="status">${STAGES.map(s => `<option value="${s.key}" ${s.key === v.status ? 'selected' : ''}>${s.label}</option>`).join('')}</select></div>
+      </div>
+      <div class="grid grid-cols-2 gap-3">
+        <div><label class="label">Điểm phù hợp (0-10)</label><input class="input" name="score" type="number" min="0" max="10" step="0.5" inputmode="decimal" value="${esc(v.score ?? '')}"></div>
+        <div><label class="label">Số năm kinh nghiệm</label><input class="input" name="experienceYears" type="number" min="0" max="60" step="0.5" inputmode="decimal" value="${esc(v.experienceYears ?? '')}"></div>
+      </div>
+      <div class="rounded-2xl border border-slate-200 p-3 space-y-3">
+        <div class="text-xs font-semibold text-slate-500 uppercase tracking-wide flex items-center gap-1">${ic('calendar', 'w-3.5 h-3.5')}Lịch & Hoa hồng</div>
+        <div class="grid sm:grid-cols-2 gap-3">
+          <div><label class="label">Lịch phỏng vấn</label><input class="input" name="interviewDate" type="datetime-local" value="${esc(v.interviewDate || '')}"></div>
+          <div><label class="label">Ngày bắt đầu đi làm</label><input class="input" name="onboardDate" type="date" value="${esc(v.onboardDate || '')}"></div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div><label class="label">Thời hạn bảo hành</label><select class="input" name="warrantyDays">
+            <option value="">Theo Job (${jobWarranty(job)} ngày)</option>
+            <option value="30" ${Number(v.warrantyDays) === 30 ? 'selected' : ''}>30 ngày</option>
+            <option value="60" ${Number(v.warrantyDays) === 60 ? 'selected' : ''}>60 ngày</option></select></div>
+          <div><label class="label">Hoa hồng (VNĐ)</label><input class="input" name="commission" type="number" min="0" step="100000" inputmode="numeric" value="${esc(v.commission ?? '')}" placeholder="Theo Job: ${esc(nf.format(Number(job?.commission) || 0))}" id="cand-commission"></div>
+        </div>
+      </div>
+      <div><label class="label flex items-center gap-1">${ic('thumbs-up', 'w-3.5 h-3.5 text-emerald-600')}Điểm mạnh</label><textarea class="input" name="strengths" rows="3">${esc(v.strengths)}</textarea></div>
+      <div><label class="label flex items-center gap-1">${ic('triangle-alert', 'w-3.5 h-3.5 text-amber-600')}Điểm yếu / rủi ro</label><textarea class="input" name="weaknesses" rows="2">${esc(v.weaknesses)}</textarea></div>
+      <div>
+        <div class="flex items-center mb-1"><label class="label !mb-0 flex-1 flex items-center gap-1">${ic('message-circle-question', 'w-3.5 h-3.5 text-indigo-600')}Câu hỏi phỏng vấn gợi ý</label>
+          <button type="button" class="btn-ghost btn-sm" data-action="copy-field" data-field="questions">${ic('copy', 'w-3.5 h-3.5')}Copy</button></div>
+        <textarea class="input" name="questions" rows="3">${esc(v.questions)}</textarea></div>
+      <div><label class="label">Ghi chú trao đổi</label><textarea class="input" name="notes" rows="3" placeholder="Lương kỳ vọng, thời gian nhận việc, phản hồi của khách...">${esc(v.notes)}</textarea></div>
+    </form>`,
+    footer: `${c ? `<button class="btn-danger mr-auto" data-action="delete-candidate" data-id="${c.id}">${ic('trash-2', 'w-4 h-4')}<span class="hidden sm:inline">Xóa</span></button>` : ''}
+      <button class="btn-ghost" data-action="close-modal">Hủy</button>
+      <button class="btn-primary" type="submit" form="cand-form">${ic('save', 'w-4 h-4')}Lưu</button>`
+  });
+  if (focusField) setTimeout(() => { const el = $(`#cand-form [name="${focusField}"]`); if (el) { el.focus(); el.scrollIntoView({ block: 'center' }); } }, 80);
+}
+
+function submitCandidate(form) {
+  const fd = new FormData(form);
+  const id = form.dataset.id;
+  const str = k => String(fd.get(k) || '').trim();
+  let score = numOrNull(fd.get('score'));
+  if (score !== null) score = Math.max(0, Math.min(10, score));
+  const obj = {
+    name: str('name'), phone: str('phone'), email: str('email'), cvLink: str('cvLink'), jobId: str('jobId'),
+    status: STAGE_MAP[str('status')] ? str('status') : 'new',
+    score, experienceYears: numOrNull(fd.get('experienceYears')),
+    interviewDate: str('interviewDate'), onboardDate: str('onboardDate'),
+    warrantyDays: str('warrantyDays') ? Number(str('warrantyDays')) : null,
+    commission: numOrNull(fd.get('commission')),
+    strengths: str('strengths'), weaknesses: str('weaknesses'), questions: str('questions'), notes: str('notes'),
+    updatedAt: new Date().toISOString()
+  };
+  if (!obj.name) { toast('Vui lòng nhập họ tên', 'error'); return; }
+  if ((obj.status === 'onboard' || obj.status === 'paid') && !obj.onboardDate) obj.onboardDate = todayStr();
+  if (id) {
+    const c = getCand(id); if (!c) return;
+    if (obj.status === 'paid' && !c.paidDate) obj.paidDate = todayStr();
+    if (obj.status !== 'paid') obj.paidDate = null;
+    Object.assign(c, obj);
+  } else {
+    const dup = obj.phone && data.candidates.find(c => phoneDigits(c.phone) === phoneDigits(obj.phone));
+    if (dup && !confirm(`SĐT này đã có trong phễu: ${dup.name} (${jobLabel(dup)}).\nVẫn thêm ứng viên mới?`)) return;
+    data.candidates.unshift({ id: uid(), ...obj, paidDate: obj.status === 'paid' ? todayStr() : null, createdAt: new Date().toISOString() });
+  }
+  if (save()) { closeModal(true); render(); toast(id ? 'Đã lưu hồ sơ ứng viên' : 'Đã thêm ứng viên vào phễu'); }
+}
+
+function deleteCandidate(id) {
+  const c = getCand(id); if (!c) return;
+  if (!confirm(`Xóa ứng viên "${c.name}"? Thao tác không thể hoàn tác.`)) return;
+  data.candidates = data.candidates.filter(x => x.id !== id);
+  save(); closeModal(true); render(); toast('Đã xóa ứng viên');
+}
+
+/* =========================================================
+   TAB 4: TEMPLATES
+   ========================================================= */
+function renderTemplates() {
+  const groups = [
+    { key: 'prompt', title: 'Bộ Prompt AI cho HR', sub: 'Dán vào Gemini / ChatGPT, thay phần [ ... ]', icon: 'bot', color: 'bg-fuchsia-50 text-fuchsia-600' },
+    { key: 'message', title: 'Tin nhắn mẫu Zalo / Email', sub: 'Copy, sửa tên rồi gửi cho ứng viên', icon: 'message-square-text', color: 'bg-sky-50 text-sky-600' }
+  ];
+  return `
+  ${pageHeader('Kho Prompt & Tin nhắn mẫu', 'Bấm “Copy nhanh” để dùng ngay · tự thêm mẫu của riêng bạn')}
+  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
+    ${groups.map(g => {
+      const items = data.templates.filter(t => t.group === g.key);
+      return `<section class="card p-3 sm:p-4 min-w-0">
+        <div class="flex items-center gap-2 mb-3">
+          <span class="w-9 h-9 rounded-xl grid place-items-center ${g.color}">${ic(g.icon, 'w-5 h-5')}</span>
+          <div class="flex-1 min-w-0"><h2 class="font-semibold text-slate-800">${g.title}</h2><div class="text-xs text-slate-500">${g.sub}</div></div>
+          <button class="btn-soft btn-sm" data-action="add-template" data-group="${g.key}">${ic('plus', 'w-3.5 h-3.5')}Thêm mẫu</button>
+        </div>
+        <div class="space-y-2.5">
+          ${items.length ? items.map(templateItem).join('') : '<div class="text-sm text-slate-400 text-center py-6">Chưa có mẫu nào</div>'}
+        </div>
+      </section>`;
+    }).join('')}
+  </div>`;
+}
+
+function templateItem(t) {
+  return `<article class="rounded-xl border border-slate-200 bg-slate-50/50 p-3">
+    <div class="flex items-start gap-2">
+      <h3 class="font-semibold text-sm text-slate-800 flex-1 pt-1">${esc(t.title)} ${t.builtin ? '' : '<span class="badge bg-indigo-50 text-indigo-600 ml-1">Của tôi</span>'}</h3>
+      <button class="icon-btn-sm" data-action="edit-template" data-id="${t.id}" title="Sửa">${ic('pencil', 'w-4 h-4')}</button>
+      <button class="icon-btn-sm hover:!text-rose-600 hover:!bg-rose-50" data-action="delete-template" data-id="${t.id}" title="Xóa">${ic('trash-2', 'w-4 h-4')}</button>
+    </div>
+    <div class="mt-1.5 text-[13px] text-slate-600 whitespace-pre-line max-h-40 overflow-y-auto thin-scroll bg-white rounded-lg border border-slate-100 p-2.5">${esc(t.content)}</div>
+    <button class="btn-primary btn-sm w-full mt-2 !py-2" data-action="copy-template" data-id="${t.id}">${ic('copy', 'w-3.5 h-3.5')}Copy nhanh</button>
+  </article>`;
+}
+
+function openTemplateForm(id, group) {
+  const t = id ? data.templates.find(x => x.id === id) : null;
+  const g = t ? t.group : group;
+  openModal({
+    title: t ? 'Sửa mẫu' : (g === 'prompt' ? 'Thêm Prompt AI' : 'Thêm tin nhắn mẫu'),
+    size: 'sm:max-w-xl',
+    body: `<form id="tpl-form" data-form="template" data-id="${t ? t.id : ''}" data-group="${esc(g)}" class="space-y-3">
+      <div><label class="label">Tiêu đề *</label><input class="input" name="title" required value="${esc(t?.title || '')}" placeholder="VD: Hỏi thăm ứng viên sau tuần đầu đi làm"></div>
+      <div><label class="label">Nội dung *</label><textarea class="input min-h-[220px]" name="content" rows="10" required placeholder="Dùng [Tên ứng viên], [Vị trí]... làm chỗ cần thay">${esc(t?.content || '')}</textarea></div>
+    </form>`,
+    footer: `<button class="btn-ghost" data-action="close-modal">Hủy</button><button class="btn-primary" type="submit" form="tpl-form">${ic('save', 'w-4 h-4')}Lưu mẫu</button>`
+  });
+}
+
+function submitTemplate(form) {
+  const fd = new FormData(form);
+  const title = String(fd.get('title') || '').trim(), content = String(fd.get('content') || '').trim();
+  if (!title || !content) { toast('Nhập đủ tiêu đề và nội dung', 'error'); return; }
+  const id = form.dataset.id;
+  if (id) { const t = data.templates.find(x => x.id === id); if (t) Object.assign(t, { title, content }); }
+  else data.templates.push({ id: uid(), group: form.dataset.group === 'prompt' ? 'prompt' : 'message', builtin: false, title, content });
+  if (save()) { closeModal(true); render(); toast('Đã lưu mẫu'); }
+}
+
+/* =========================================================
+   TAB 5: COMMISSION
+   ========================================================= */
+function renderCommission() {
+  const rows = data.candidates.filter(c => c.status === 'onboard' || c.status === 'paid');
+  const sum = { waiting: [0, 0], due: [0, 0], paid: [0, 0] };
+  rows.forEach(c => { const s = commStatus(c); sum[s][0]++; sum[s][1] += commissionOf(c); });
+  const card = (key, icon, color) => `<button data-action="comm-filter" data-status="${UI.commFilter === key ? '' : key}" class="card p-3.5 text-left transition hover:shadow-md ${UI.commFilter === key ? 'ring-2 ring-indigo-500' : ''}">
+    <div class="flex items-center gap-2 mb-1.5"><span class="w-8 h-8 rounded-xl grid place-items-center ${color}">${ic(icon, 'w-4 h-4')}</span><span class="text-xs font-medium text-slate-500">${COMM_STATUS[key].label}</span></div>
+    <div class="text-lg sm:text-xl font-bold text-slate-900">${moneyShort(sum[key][1])}</div>
+    <div class="text-[11px] text-slate-500">${sum[key][0]} ca</div>
+  </button>`;
+  return `
+  ${pageHeader('Sổ đối soát hoa hồng', 'Tự tổng hợp các ca Onboard & đã nhận hoa hồng · ngày đến hạn = ngày đi làm + thời hạn bảo hành')}
+  <div class="grid grid-cols-3 gap-2 sm:gap-3 mb-3">
+    ${card('waiting', 'hourglass', 'bg-amber-50 text-amber-600')}
+    ${card('due', 'bell-ring', 'bg-rose-50 text-rose-600')}
+    ${card('paid', 'circle-check', 'bg-emerald-50 text-emerald-600')}
+  </div>
+  <div class="flex gap-1.5 overflow-x-auto no-scrollbar mb-3">
+    <button class="${UI.commFilter === '' ? 'chip-on' : 'chip-off'}" data-action="comm-filter" data-status="">Tất cả · ${rows.length}</button>
+    ${Object.entries(COMM_STATUS).map(([k, v]) => `<button class="${UI.commFilter === k ? 'chip-on' : 'chip-off'}" data-action="comm-filter" data-status="${k}">${v.label} · ${sum[k][0]}</button>`).join('')}
+  </div>
+  <div id="comm-list">${commListHtml(rows)}</div>`;
+}
+
+function commListHtml(rows) {
+  rows = rows || data.candidates.filter(c => c.status === 'onboard' || c.status === 'paid');
+  if (!rows.length) return emptyState('wallet', 'Chưa có ca nào đi làm', 'Khi chuyển ứng viên sang “Đã đi làm (Onboard)”, ca đó sẽ tự xuất hiện tại đây.');
+  const order = { due: 0, waiting: 1, paid: 2 };
+  const list = rows.filter(c => !UI.commFilter || commStatus(c) === UI.commFilter)
+    .sort((a, b) => order[commStatus(a)] - order[commStatus(b)] || (dueDateOf(a) || '').localeCompare(dueDateOf(b) || ''));
+  if (!list.length) return emptyState('filter', 'Không có ca nào ở trạng thái này', '');
+  const t = todayStr();
+  const dueInfo = c => {
+    const due = dueDateOf(c);
+    if (!due) return '<span class="text-slate-400">Chưa có ngày đi làm</span>';
+    if (c.status === 'paid') return `<span>${fmtDate(due)}</span>${c.paidDate ? `<div class="text-[11px] text-emerald-600">Nhận ${fmtDate(c.paidDate)}</div>` : ''}`;
+    const left = diffDays(t, due);
+    return `<span class="${left <= 0 ? 'text-rose-600 font-semibold' : ''}">${fmtDate(due)}</span><div class="text-[11px] ${left <= 0 ? 'text-rose-600' : 'text-slate-500'}">${left > 0 ? `còn ${left} ngày` : left === 0 ? 'đến hạn hôm nay' : `quá hạn ${-left} ngày`}</div>`;
+  };
+  const statusBadge = c => { const s = COMM_STATUS[commStatus(c)]; return `<span class="badge ${s.cls}">${ic(s.icon, 'w-3 h-3')}${s.label}</span>`; };
+  const toggle = c => `<label class="relative inline-flex items-center cursor-pointer shrink-0" title="Đã nhận tiền">
+      <input type="checkbox" class="sr-only peer" data-change="toggle-paid" data-id="${c.id}" ${c.status === 'paid' ? 'checked' : ''}>
+      <div class="w-11 h-6 bg-slate-200 rounded-full peer-checked:bg-emerald-500 transition after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:bg-white after:rounded-full after:h-5 after:w-5 after:shadow after:transition-all peer-checked:after:translate-x-5"></div>
+    </label>`;
+  const warrantySel = c => `<select class="input-sm !py-1" data-change="cand-field" data-field="warrantyDays" data-id="${c.id}">
+      <option value="30" ${candWarranty(c) === 30 ? 'selected' : ''}>30 ngày</option><option value="60" ${candWarranty(c) === 60 ? 'selected' : ''}>60 ngày</option></select>`;
+  const j = c => getJob(c.jobId);
+
+  const table = `<div class="hidden lg:block card overflow-hidden">
+    <div class="overflow-x-auto thin-scroll"><table class="w-full text-sm">
+      <thead class="bg-slate-50 text-xs text-slate-500 uppercase tracking-wide"><tr>
+        <th class="text-left font-semibold px-4 py-3">Ứng viên</th>
+        <th class="text-left font-semibold px-3 py-3">Vị trí / Nguồn</th>
+        <th class="text-left font-semibold px-3 py-3">Ngày đi làm</th>
+        <th class="text-left font-semibold px-3 py-3">Bảo hành</th>
+        <th class="text-left font-semibold px-3 py-3">Đến hạn TT</th>
+        <th class="text-right font-semibold px-3 py-3">Hoa hồng</th>
+        <th class="text-left font-semibold px-3 py-3">Trạng thái</th>
+        <th class="text-center font-semibold px-4 py-3">Đã nhận</th>
+      </tr></thead>
+      <tbody class="divide-y divide-slate-100">
+      ${list.map(c => `<tr class="hover:bg-slate-50/60 ${commStatus(c) === 'due' ? 'bg-rose-50/40' : ''}">
+        <td class="px-4 py-2.5"><button class="font-semibold text-slate-800 hover:text-indigo-600 text-left" data-action="edit-candidate" data-id="${c.id}">${esc(c.name)}</button>
+          <div class="text-xs text-slate-500">${esc(fmtPhone(c.phone))}</div></td>
+        <td class="px-3 py-2.5"><div class="text-slate-700">${esc(j(c)?.title || '(Job đã xóa)')}</div><div class="text-xs text-slate-500">${esc([j(c)?.company, j(c)?.source].filter(Boolean).join(' · '))}</div></td>
+        <td class="px-3 py-2.5"><input type="date" class="input-sm !py-1" value="${esc(c.onboardDate || '')}" data-change="cand-field" data-field="onboardDate" data-id="${c.id}"></td>
+        <td class="px-3 py-2.5">${warrantySel(c)}</td>
+        <td class="px-3 py-2.5 whitespace-nowrap">${dueInfo(c)}</td>
+        <td class="px-3 py-2.5 text-right"><input type="number" min="0" step="100000" class="input-sm !py-1 w-32 text-right font-semibold text-emerald-700" value="${commissionOf(c)}" data-change="cand-field" data-field="commission" data-id="${c.id}"></td>
+        <td class="px-3 py-2.5">${statusBadge(c)}</td>
+        <td class="px-4 py-2.5 text-center">${toggle(c)}</td>
+      </tr>`).join('')}
+      </tbody>
+      <tfoot class="bg-slate-50 font-semibold"><tr><td class="px-4 py-3" colspan="5">Tổng (${list.length} ca)</td><td class="px-3 py-3 text-right text-emerald-700">${money(list.reduce((s, c) => s + commissionOf(c), 0))}</td><td colspan="2"></td></tr></tfoot>
+    </table></div></div>`;
+
+  const cards = `<div class="lg:hidden grid grid-cols-1 md:grid-cols-2 gap-2.5">
+    ${list.map(c => `<article class="card p-3 min-w-0 ${commStatus(c) === 'due' ? 'border-rose-200 bg-rose-50/30' : ''}">
+      <div class="flex items-start gap-2">
+        <button class="min-w-0 flex-1 text-left" data-action="edit-candidate" data-id="${c.id}">
+          <div class="font-semibold text-slate-900 truncate">${esc(c.name)}</div>
+          <div class="text-xs text-slate-500 truncate">${esc(jobLabel(c))}${j(c)?.source ? ' · ' + esc(j(c).source) : ''}</div>
+        </button>
+        <div class="text-right"><div class="font-bold text-emerald-700">${moneyShort(commissionOf(c))}</div>${statusBadge(c)}</div>
+      </div>
+      <div class="grid grid-cols-2 gap-2 mt-3 text-xs">
+        <label class="block min-w-0"><span class="text-slate-500">Ngày đi làm</span><input type="date" class="input-sm w-full min-w-0 mt-0.5" value="${esc(c.onboardDate || '')}" data-change="cand-field" data-field="onboardDate" data-id="${c.id}"></label>
+        <label class="block min-w-0"><span class="text-slate-500">Bảo hành</span><div class="mt-0.5 [&>select]:w-full">${warrantySel(c)}</div></label>
+        <label class="block min-w-0"><span class="text-slate-500">Hoa hồng (VNĐ)</span><input type="number" min="0" step="100000" inputmode="numeric" class="input-sm w-full min-w-0 mt-0.5 font-semibold text-emerald-700" value="${commissionOf(c)}" data-change="cand-field" data-field="commission" data-id="${c.id}"></label>
+        <div class="min-w-0"><span class="text-slate-500">Đến hạn thanh toán</span><div class="mt-1 text-sm">${dueInfo(c)}</div></div>
+      </div>
+      <div class="flex items-center gap-2 mt-3 pt-2.5 border-t border-slate-100">
+        <div class="flex items-center gap-1 flex-1">${phoneActions(c.phone, true)}</div>
+        <span class="text-sm font-medium text-slate-600">Đã nhận tiền</span>${toggle(c)}
+      </div>
+    </article>`).join('')}
+    <div class="card p-3 flex justify-between font-semibold md:col-span-2"><span>Tổng (${list.length} ca)</span><span class="text-emerald-700">${money(list.reduce((s, c) => s + commissionOf(c), 0))}</span></div>
+  </div>`;
+  return table + cards;
+}
+
+function updateCandField(id, field, value) {
+  const c = getCand(id); if (!c) return;
+  if (field === 'commission') c.commission = numOrNull(value) ?? 0;
+  else if (field === 'warrantyDays') c.warrantyDays = Number(value) === 60 ? 60 : 30;
+  else if (field === 'onboardDate') { if (!value) { toast('Ngày đi làm không được để trống', 'error'); render(); return; } c.onboardDate = value; }
+  else return;
+  c.updatedAt = new Date().toISOString();
+  save(); render(); toast('Đã lưu');
+}
+
+function togglePaid(id, checked) {
+  const c = getCand(id); if (!c) return;
+  c.status = checked ? 'paid' : 'onboard';
+  c.paidDate = checked ? todayStr() : null;
+  c.updatedAt = new Date().toISOString();
+  save(); render();
+  toast(checked ? `Đã nhận hoa hồng: ${moneyShort(commissionOf(c))} 🎉` : 'Đã chuyển về chờ đối soát');
+}
+
+/* =========================================================
+   MODAL
+   ========================================================= */
+function openModal({ title, body, footer = '', size = 'sm:max-w-lg' }) {
+  const root = $('#modal-root');
+  root.innerHTML = `<div class="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4">
+    <div class="absolute inset-0 bg-slate-900/50 backdrop-blur-[2px] animate-fadeIn" data-action="modal-backdrop"></div>
+    <div class="relative bg-white w-full ${size} rounded-t-3xl sm:rounded-2xl shadow-2xl max-h-[94vh] sm:max-h-[90vh] flex flex-col animate-slideUp" role="dialog" aria-modal="true">
+      <div class="sm:hidden mx-auto mt-2 w-10 h-1 rounded-full bg-slate-300"></div>
+      <div class="flex items-center gap-2 px-4 sm:px-5 py-3 border-b border-slate-100">
+        <h3 class="font-semibold text-slate-900 flex-1 truncate">${title}</h3>
+        <button class="icon-btn" data-action="close-modal" aria-label="Đóng">${ic('x', 'w-5 h-5')}</button>
+      </div>
+      <div class="overflow-y-auto thin-scroll px-4 sm:px-5 py-4 flex-1" id="modal-body">${body}</div>
+      ${footer ? `<div class="px-4 sm:px-5 pt-3 border-t border-slate-100 flex gap-2 justify-end items-center flex-wrap" id="modal-footer" style="padding-bottom: calc(.75rem + env(safe-area-inset-bottom));">${footer}</div>` : ''}
+    </div>
+  </div>`;
+  document.body.classList.add('overflow-hidden');
+  refreshIcons();
+}
+
+function closeModal(force = false) {
+  if (!force && aiState && aiState.running) {
+    if (!confirm('AI đang sàng lọc CV. Dừng lại và đóng cửa sổ?')) return;
+    aiState.cancel = true;
+  }
+  $('#modal-root').innerHTML = '';
+  document.body.classList.remove('overflow-hidden');
+  if (aiState && !aiState.running) aiState = null;
+}
+
+/* =========================================================
+   CÀI ĐẶT AI
+   ========================================================= */
+function openSettings() {
+  const lb = data.meta.lastBackup;
+  openModal({
+    title: 'Cài đặt AI & Dữ liệu',
+    size: 'sm:max-w-lg',
+    body: `<form id="settings-form" data-form="settings" class="space-y-4">
+      <div class="rounded-2xl bg-gradient-to-br from-indigo-50 to-fuchsia-50 border border-indigo-100 p-3.5 text-sm text-slate-700">
+        <div class="font-semibold text-slate-900 flex items-center gap-1.5 mb-1">${ic('sparkles', 'w-4 h-4 text-fuchsia-600')}Google Gemini API</div>
+        Lấy key miễn phí tại <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="text-indigo-700 font-semibold underline">Google AI Studio</a> → “Create API key”. Key chỉ lưu trên trình duyệt của máy này và <b>không</b> nằm trong file Backup.
+      </div>
+      <div>
+        <label class="label">Gemini API Key</label>
+        <div class="relative">
+          <input class="input !pr-11 font-mono" id="api-key-input" name="apiKey" type="password" autocomplete="off" spellcheck="false" value="${esc(settings.apiKey)}" placeholder="AIza...">
+          <button type="button" class="absolute right-1 top-1/2 -translate-y-1/2 icon-btn-sm" data-action="toggle-key" title="Hiện/ẩn">${ic('eye', 'w-4 h-4')}</button>
+        </div>
+      </div>
+      <div>
+        <label class="label">Model</label>
+        <input class="input font-mono" name="model" list="model-list" value="${esc(settings.model || DEFAULT_MODEL)}" placeholder="${DEFAULT_MODEL}">
+        <datalist id="model-list">${MODEL_SUGGESTIONS.map(m => `<option value="${m}">`).join('')}</datalist>
+        <p class="text-xs text-slate-500 mt-1">Mặc định <code class="bg-slate-100 px-1 rounded">${DEFAULT_MODEL}</code> – nhanh, miễn phí. Có thể gõ tên model khác.</p>
+      </div>
+      <div class="flex items-center gap-2 flex-wrap">
+        <button type="button" class="btn-ghost btn-sm" data-action="test-ai">${ic('plug-zap', 'w-3.5 h-3.5')}Kiểm tra kết nối</button>
+        <span id="test-ai-result" class="text-xs"></span>
+      </div>
+      <div class="border-t border-slate-100 pt-4">
+        <div class="font-semibold text-sm text-slate-800 mb-2 flex items-center gap-1.5">${ic('database', 'w-4 h-4')}Dữ liệu trên máy này</div>
+        <div class="grid grid-cols-3 gap-2 text-center mb-3">
+          <div class="rounded-xl bg-slate-50 p-2"><div class="font-bold text-slate-900">${data.jobs.length}</div><div class="text-[11px] text-slate-500">Job</div></div>
+          <div class="rounded-xl bg-slate-50 p-2"><div class="font-bold text-slate-900">${data.candidates.length}</div><div class="text-[11px] text-slate-500">Ứng viên</div></div>
+          <div class="rounded-xl bg-slate-50 p-2"><div class="font-bold text-slate-900">${data.templates.length}</div><div class="text-[11px] text-slate-500">Mẫu</div></div>
+        </div>
+        <p class="text-xs text-slate-500 mb-2">Lưu ý: Backup trên iPhone sẽ mở bảng Chia sẻ – chọn “Lưu vào Tệp” hoặc gửi qua Zalo/Drive sang máy tính.</p>
+        <p class="text-xs text-slate-500 mb-2">Backup gần nhất:<b>${lb ? fmtDate(lb.slice(0, 10)) : 'chưa có'}</b></p>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" class="btn-ghost btn-sm" data-action="load-sample">${ic('flask-conical', 'w-3.5 h-3.5')}Nạp dữ liệu mẫu</button>
+          <button type="button" class="btn-ghost btn-sm" data-action="restore-templates">${ic('rotate-ccw', 'w-3.5 h-3.5')}Khôi phục mẫu mặc định</button>
+          <button type="button" class="btn-danger btn-sm" data-action="wipe-all">${ic('trash-2', 'w-3.5 h-3.5')}Xóa toàn bộ dữ liệu</button>
+        </div>
+      </div>
+      ${installGuideHtml()}
+    </form>`,
+    footer: `<button class="btn-ghost" data-action="close-modal">Đóng</button><button class="btn-primary" type="submit" form="settings-form">${ic('save', 'w-4 h-4')}Lưu cài đặt</button>`
+  });
+}
+
+function submitSettings(form) {
+  const fd = new FormData(form);
+  settings.apiKey = String(fd.get('apiKey') || '').trim();
+  settings.model = String(fd.get('model') || '').trim() || DEFAULT_MODEL;
+  saveSettings();
+  closeModal(true);
+  render();
+  toast(settings.apiKey ? 'Đã lưu cài đặt AI' : 'Đã lưu (chưa có API key)');
+}
+
+async function testAi(btn) {
+  const form = $('#settings-form');
+  const key = form.apiKey.value.trim(), model = form.model.value.trim() || DEFAULT_MODEL;
+  const out = $('#test-ai-result');
+  if (!key) { out.innerHTML = '<span class="text-rose-600">Chưa nhập API key</span>'; return; }
+  btn.disabled = true;
+  out.innerHTML = '<span class="text-slate-500">Đang kiểm tra...</span>';
+  try {
+    const r = await callGemini({ system: 'Trả lời ngắn gọn.', user: 'Trả về JSON {"ok": true, "message": "Xin chào"}', json: true, apiKey: key, model, retries: 0 });
+    out.innerHTML = `<span class="text-emerald-600 font-semibold">✓ Kết nối thành công với ${esc(model)}</span>`;
+    console.log(r);
+  } catch (e) {
+    out.innerHTML = `<span class="text-rose-600">✗ ${esc(e.message)}</span>`;
+  } finally { btn.disabled = false; }
+}
+
+/* =========================================================
+   BACKUP / RESTORE / DỮ LIỆU MẪU
+   ========================================================= */
+const isTouchDevice = () => window.matchMedia('(pointer: coarse)').matches;
+
+/* ---------- Cài như ứng dụng (PWA) ---------- */
+let installPrompt = null;
+const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; renderToolbar(); refreshIcons(); });
+window.addEventListener('appinstalled', () => { installPrompt = null; renderToolbar(); refreshIcons(); toast('Đã cài HH Desk – mở từ Start Menu / màn hình chính'); });
+async function installApp() {
+  if (!installPrompt) { openSettings(); return; }
+  installPrompt.prompt();
+  try { await installPrompt.userChoice; } catch {}
+  installPrompt = null; renderToolbar(); refreshIcons();
+}
+function iosInstallBanner() {
+  if (!isIOS() || isStandalone() || !/^https?:$/.test(location.protocol)) return '';
+  return `<div class="card p-3 mb-4 flex items-start gap-3 border-sky-200 bg-sky-50/70">
+    <span class="w-9 h-9 rounded-xl bg-sky-100 text-sky-700 grid place-items-center shrink-0">${ic('smartphone', 'w-4 h-4')}</span>
+    <div class="text-sm text-sky-900 flex-1"><b>Cài HH Desk lên iPhone:</b> bấm nút <b>Chia sẻ</b> ${ic('share', 'w-3.5 h-3.5 inline -mt-0.5')} của Safari → <b>“Thêm vào MH chính”</b>. Sau đó luôn mở app từ icon – dữ liệu trong tab Safari và trong app là riêng biệt, và Safari có thể tự xóa dữ liệu của tab sau 7 ngày không mở.</div>
+  </div>`;
+}
+function installGuideHtml() {
+  const standalone = isStandalone();
+  return `<div class="border-t border-slate-100 pt-4">
+    <div class="font-semibold text-sm text-slate-800 mb-2 flex items-center gap-1.5">${ic('monitor-smartphone', 'w-4 h-4')}Cài như ứng dụng ${standalone ? '<span class="badge bg-emerald-100 text-emerald-700">Đang chạy dạng app ✓</span>' : ''}</div>
+    <ul class="text-xs text-slate-600 space-y-1.5">
+      <li><b>iPhone:</b> mở link bằng Safari → nút Chia sẻ → “Thêm vào MH chính”. Luôn mở từ icon.</li>
+      <li><b>Windows:</b> mở link bằng Edge → biểu tượng “Cài đặt ứng dụng” trên thanh địa chỉ (hoặc menu … → Ứng dụng → Cài đặt trang web này). ${installPrompt ? `<button type="button" class="text-indigo-700 font-semibold underline" data-action="install-app">Cài ngay</button>` : ''}</li>
+      <li>Mỗi máy giữ dữ liệu riêng – dùng <b>Backup/Restore</b> để chuyển dữ liệu giữa iPhone và máy tính.</li>
+    </ul>
+  </div>`;
+}
+
+async function backup() {
+  const payload = { app: 'hh-desk', version: 1, exportedAt: new Date().toISOString(), jobs: data.jobs, candidates: data.candidates, templates: data.templates };
+  const json = JSON.stringify(payload, null, 2);
+  const d = new Date();
+  const name = `hh-desk-backup-${todayStr()}-${pad(d.getHours())}${pad(d.getMinutes())}.json`;
+  const markDone = (how) => {
+    data.meta.lastBackup = new Date().toISOString();
+    save();
+    render();
+    toast(`${how}: ${data.jobs.length} job, ${data.candidates.length} ứng viên`);
+  };
+  // Điện thoại (iPhone/Android): mở bảng Chia sẻ để lưu vào Tệp, Zalo, Drive...
+  if (isTouchDevice() && navigator.canShare) {
+    try {
+      const file = new File([json], name, { type: 'application/json' });
+      if (navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: 'HH Desk backup' });
+        markDone('Đã chia sẻ file backup');
+        return;
+      }
+    } catch (e) {
+      if (e && e.name === 'AbortError') { toast('Đã hủy backup', 'info'); return; }
+      /* không chia sẻ được thì tải file như máy tính */
+    }
+  }
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([json], { type: 'application/json' }));
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+  markDone('Đã xuất backup');
+}
+
+function restoreFromFile(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const p = JSON.parse(reader.result);
+      if (!p || !Array.isArray(p.jobs) || !Array.isArray(p.candidates)) throw new Error('File không đúng định dạng backup của HH Desk');
+      if (!confirm(`Khôi phục sẽ THAY THẾ toàn bộ dữ liệu hiện tại\n(${data.jobs.length} job, ${data.candidates.length} ứng viên)\nbằng dữ liệu trong file\n(${p.jobs.length} job, ${p.candidates.length} ứng viên${p.exportedAt ? ', xuất ngày ' + fmtDate(p.exportedAt.slice(0, 10)) : ''}).\n\nTiếp tục?`)) return;
+      const lb = data.meta.lastBackup;
+      data = normalizeData({ jobs: p.jobs, candidates: p.candidates, templates: Array.isArray(p.templates) ? p.templates : data.templates, meta: { seeded: true, lastBackup: lb } });
+      if (save()) { render(); toast('Đã khôi phục dữ liệu thành công'); }
+    } catch (e) {
+      toast(e.message.includes('JSON') ? 'File JSON bị lỗi, không đọc được' : e.message, 'error');
+    }
+  };
+  reader.onerror = () => toast('Không đọc được file', 'error');
+  reader.readAsText(file);
+}
+
+function clearSample() {
+  const nj = data.jobs.filter(j => j.isSample).length, nc = data.candidates.filter(c => c.isSample).length;
+  if (!nj && !nc) { toast('Không còn dữ liệu mẫu', 'info'); return; }
+  if (!confirm(`Xóa ${nj} job mẫu và ${nc} ứng viên mẫu?\nDữ liệu bạn tự nhập sẽ được giữ nguyên.`)) return;
+  data.jobs = data.jobs.filter(j => !j.isSample);
+  data.candidates = data.candidates.filter(c => !c.isSample);
+  UI.pipe.jobId = '';
+  save(); render(); toast('Đã xóa dữ liệu mẫu');
+}
+
+function loadSample() {
+  if (hasSample()) { toast('Dữ liệu mẫu đang có sẵn', 'info'); return; }
+  seedSample(); save(); closeModal(true); render(); toast('Đã nạp dữ liệu mẫu');
+}
+
+function restoreTemplates() {
+  const defs = defaultTemplates();
+  let added = 0;
+  defs.forEach(d => {
+    const i = data.templates.findIndex(t => t.id === d.id);
+    if (i === -1) { data.templates.push(d); added++; }
+  });
+  if (!added && !confirm('Các mẫu mặc định đều còn. Ghi đè nội dung mẫu mặc định về bản gốc?')) return;
+  if (!added) defs.forEach(d => { const i = data.templates.findIndex(t => t.id === d.id); if (i > -1) data.templates[i] = d; });
+  save(); render(); toast(added ? `Đã khôi phục ${added} mẫu` : 'Đã đặt lại mẫu mặc định');
+}
+
+function wipeAll() {
+  if (!confirm('XÓA TOÀN BỘ job, ứng viên và mẫu trên máy này?\nHãy chắc chắn bạn đã Backup.')) return;
+  if (prompt('Gõ XOA để xác nhận') !== 'XOA') { toast('Đã hủy', 'info'); return; }
+  data = { jobs: [], candidates: [], templates: defaultTemplates(), meta: { seeded: true, lastBackup: data.meta.lastBackup } };
+  save(); closeModal(true); render(); toast('Đã xóa toàn bộ dữ liệu');
+}
+
+/* =========================================================
+   GEMINI API
+   ========================================================= */
+function aiError(msg, fatal = false) { const e = new Error(msg); e.fatal = fatal; return e; }
+
+async function callGemini({ system, user, json = true, schema = null, temperature = 0.2, apiKey, model, retries = 2, onRetry }) {
+  apiKey = apiKey || settings.apiKey;
+  model = (model || settings.model || DEFAULT_MODEL).replace(/^models\//, '');
+  if (!apiKey) throw aiError('Chưa có Gemini API Key – mở “Cài đặt AI” để nhập', true);
+  const body = {
+    contents: [{ role: 'user', parts: Array.isArray(user) ? user : [{ text: user }] }],
+    generationConfig: { temperature }
+  };
+  if (system) body.systemInstruction = { parts: [{ text: system }] };
+  if (json) {
+    body.generationConfig.responseMimeType = 'application/json';
+    if (schema) body.generationConfig.responseSchema = schema;
+  }
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+  for (let attempt = 0; ; attempt++) {
+    let res;
+    try {
+      res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey }, body: JSON.stringify(body) });
+    } catch (e) {
+      throw aiError('Không kết nối được Google Gemini (kiểm tra mạng)');
+    }
+    if ((res.status === 429 || res.status === 503 || res.status === 500) && attempt < retries) {
+      const wait = (attempt + 1) * 10000;
+      onRetry && onRetry(wait, res.status);
+      await sleep(wait);
+      continue;
+    }
+    let payload = null;
+    try { payload = await res.json(); } catch {}
+    if (!res.ok) {
+      const m = payload?.error?.message || res.statusText || 'Lỗi không xác định';
+      if (res.status === 400 && /api key/i.test(m)) throw aiError('API key không hợp lệ – kiểm tra lại trong Cài đặt AI', true);
+      if (res.status === 401 || res.status === 403) throw aiError('API key không có quyền truy cập Gemini (403)', true);
+      if (res.status === 404) throw aiError(`Không tìm thấy model "${model}" – đổi model trong Cài đặt AI`, true);
+      if (res.status === 429) throw aiError('Vượt giới hạn tốc độ/hạn mức miễn phí của Gemini – đợi 1 phút rồi chạy lại file lỗi');
+      throw aiError(`Gemini lỗi ${res.status}: ${m}`);
+    }
+    const cand = payload?.candidates?.[0];
+    const text = (cand?.content?.parts || []).map(p => p.text || '').join('');
+    if (!text) {
+      const reason = payload?.promptFeedback?.blockReason || cand?.finishReason || 'không có nội dung';
+      throw aiError(`AI không trả kết quả (${reason})`);
+    }
+    if (!json) return text;
+    try {
+      return JSON.parse(text.replace(/^\s*```(?:json)?/i, '').replace(/```\s*$/, '').trim());
+    } catch {
+      throw aiError('AI trả về JSON không hợp lệ');
+    }
+  }
+}
+
+const CV_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    fullName: { type: 'STRING' },
+    phone: { type: 'STRING' },
+    email: { type: 'STRING' },
+    experienceYears: { type: 'NUMBER' },
+    matchScore: { type: 'INTEGER' },
+    strengths: { type: 'ARRAY', items: { type: 'STRING' } },
+    weaknesses: { type: 'ARRAY', items: { type: 'STRING' } },
+    interviewQuestions: { type: 'ARRAY', items: { type: 'STRING' } }
+  },
+  required: ['fullName', 'phone', 'email', 'experienceYears', 'matchScore', 'strengths', 'weaknesses', 'interviewQuestions'],
+  propertyOrdering: ['fullName', 'phone', 'email', 'experienceYears', 'matchScore', 'strengths', 'weaknesses', 'interviewQuestions']
+};
+
+async function analyzeCv(job, cvText, fileName, onRetry) {
+  const jd = (job.jdText || '').trim();
+  const user = `## JOB MỤC TIÊU
+Vị trí: ${job.title}
+Công ty: ${job.company || '(không nêu)'}
+Mức lương: ${job.salary || 'Thỏa thuận'}
+Địa điểm: ${job.location || '(không nêu)'}
+Mô tả công việc (JD):
+${jd ? jd.slice(0, 8000) : '(Chưa có JD chi tiết – hãy đánh giá dựa trên tên vị trí và mặt bằng yêu cầu phổ biến của vị trí này tại Việt Nam)'}
+
+## CV ỨNG VIÊN (trích xuất từ file "${fileName}")
+${cvText.slice(0, 30000)}
+
+## YÊU CẦU
+Đánh giá CV so với JD và trả về JSON:
+- fullName: họ tên ứng viên, viết hoa chữ cái đầu mỗi từ
+- phone: số điện thoại chỉ gồm chữ số, giữ số 0 đầu (đổi +84 thành 0); chuỗi rỗng nếu không có
+- email: email hoặc chuỗi rỗng
+- experienceYears: tổng số năm kinh nghiệm làm việc liên quan (số, cho phép lẻ .5)
+- matchScore: số nguyên 1-10 (9-10: rất phù hợp, gửi khách ngay; 7-8: phù hợp, cần làm rõ vài điểm; 5-6: phù hợp một phần; 1-4: không phù hợp)
+- strengths: đúng 3 ý ngắn gọn (mỗi ý dưới 20 chữ) về điểm mạnh so với JD
+- weaknesses: 1-3 rủi ro/điểm cần hỏi lại (thiếu kỹ năng, nhảy việc, khoảng trống, lương kỳ vọng, địa điểm...)
+- interviewQuestions: đúng 2 câu hỏi phỏng vấn gợi ý để làm rõ các rủi ro trên
+Tất cả nội dung bằng tiếng Việt.`;
+  return callGemini({
+    system: 'Bạn là chuyên gia tuyển dụng (headhunter) giàu kinh nghiệm tại Việt Nam. Đánh giá khách quan, nghiêm khắc, chỉ dựa trên bằng chứng có trong CV, không suy diễn thông tin không có.',
+    user, json: true, schema: CV_SCHEMA, temperature: 0.2, onRetry
+  });
+}
+
+function normalizeCvResult(r, fileName) {
+  const arr = v => (Array.isArray(v) ? v : (v ? [v] : [])).map(x => String(x).trim()).filter(Boolean);
+  let score = Math.round(Number(r?.matchScore));
+  if (!isFinite(score)) score = 0;
+  score = Math.max(1, Math.min(10, score));
+  let phone = phoneDigits(r?.phone);
+  if (phone.startsWith('84') && phone.length === 11) phone = '0' + phone.slice(2);
+  const exp = Number(r?.experienceYears);
+  return {
+    fullName: String(r?.fullName || '').trim() || fileName.replace(/\.pdf$/i, ''),
+    phone, email: String(r?.email || '').trim(),
+    experienceYears: isFinite(exp) && exp >= 0 ? Math.round(exp * 2) / 2 : null,
+    matchScore: score,
+    strengths: arr(r?.strengths).slice(0, 3),
+    weaknesses: arr(r?.weaknesses).slice(0, 3),
+    interviewQuestions: arr(r?.interviewQuestions).slice(0, 2)
+  };
+}
+
+/* =========================================================
+   PDF.JS
+   ========================================================= */
+if (window.pdfjsLib) {
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
+async function extractPdfText(file) {
+  if (!window.pdfjsLib) throw aiError('Không tải được thư viện đọc PDF (pdf.js) – kiểm tra kết nối mạng rồi tải lại trang', true);
+  const buf = await file.arrayBuffer();
+  let pdf;
+  try {
+    pdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+  } catch (e) {
+    if (e && e.name === 'PasswordException') throw aiError('PDF có mật khẩu – không đọc được');
+    throw aiError('File PDF bị lỗi hoặc không đúng định dạng');
+  }
+  const pages = [];
+  const max = Math.min(pdf.numPages, 15);
+  for (let i = 1; i <= max; i++) {
+    const page = await pdf.getPage(i);
+    const tc = await page.getTextContent();
+    let s = '';
+    for (const it of tc.items) s += (it.str || '') + (it.hasEOL ? '\n' : ' ');
+    pages.push(s);
+  }
+  try { await pdf.destroy(); } catch {}
+  return pages.join('\n\n').replace(/[ \t ]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/* =========================================================
+   MODAL SÀNG LỌC CV BẰNG AI
+   ========================================================= */
+function openAiModal(jobId) {
+  const pick = jobId && getJob(jobId) ? jobId
+    : (data.jobs.find(j => j.status === 'Đang tuyển' && j.jdText) || data.jobs.find(j => j.status === 'Đang tuyển') || data.jobs[0])?.id || '';
+  aiState = { jobId: pick, files: [], running: false, cancel: false, total: 0, done: 0, current: null, note: '' };
+  const jobs = [...data.jobs].sort((a, b) => (a.status === 'Đang tuyển' ? 0 : 1) - (b.status === 'Đang tuyển' ? 0 : 1));
+  openModal({
+    title: `<span class="inline-flex items-center gap-2">${ic('sparkles', 'w-5 h-5 text-fuchsia-600')}Sàng lọc PDF CV bằng AI</span>`,
+    size: 'sm:max-w-3xl',
+    body: `
+      ${!settings.apiKey ? `<div class="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 flex items-center gap-2">
+        ${ic('key-round', 'w-4 h-4 shrink-0')}<span class="flex-1">Chưa có Gemini API Key. Nhập key (miễn phí) để dùng tính năng này.</span>
+        <button class="btn-ghost btn-sm" data-action="open-settings">Nhập key</button></div>` : ''}
+      ${!data.jobs.length ? `<div class="mb-3 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">Chưa có Job nào. Hãy tạo Job (kèm JD) ở tab “Job” trước.</div>` : ''}
+      <div class="mb-3">
+        <label class="label">Job mục tiêu</label>
+        <select class="input" id="ai-job" data-change="ai-job">
+          ${jobs.map(j => `<option value="${j.id}" ${j.id === pick ? 'selected' : ''}>${esc(j.title)}${j.company ? ' – ' + esc(j.company) : ''}${j.status !== 'Đang tuyển' ? ' (' + esc(j.status) + ')' : ''}${j.jdText ? '' : ' ⚠ chưa có JD'}</option>`).join('')}
+        </select>
+        <div id="ai-job-hint" class="text-xs mt-1"></div>
+      </div>
+      <div id="ai-drop" data-action="ai-pick" class="cursor-pointer rounded-2xl border-2 border-dashed border-indigo-200 bg-indigo-50/40 hover:bg-indigo-50 transition p-5 text-center">
+        <div class="mx-auto w-12 h-12 rounded-2xl bg-white text-indigo-600 grid place-items-center shadow-sm mb-2">${ic('file-up', 'w-6 h-6')}</div>
+        <div class="font-semibold text-slate-800">Kéo thả nhiều file PDF CV vào đây</div>
+        <div class="text-xs text-slate-500 mt-0.5">hoặc bấm để chọn file · mỗi CV xử lý cách nhau ${AI_DELAY_MS / 1000}s để không bị giới hạn gói miễn phí</div>
+        <input type="file" id="ai-file-input" accept="application/pdf,.pdf" multiple class="hidden">
+      </div>
+      <div id="ai-progress" class="mt-3"></div>
+      <div id="ai-files" class="mt-3"></div>
+      <div id="ai-results" class="mt-3"></div>`,
+    footer: `<div id="ai-controls" class="flex gap-2 justify-end flex-wrap w-full"></div>`
+  });
+  renderAi();
+}
+
+function aiFileStatus(f) {
+  return {
+    pending:   ['Chờ xử lý', 'text-slate-500', 'clock'],
+    reading:   ['Đang đọc PDF...', 'text-indigo-600', 'loader-circle'],
+    analyzing: ['AI đang chấm điểm...', 'text-fuchsia-600', 'loader-circle'],
+    done:      ['Xong', 'text-emerald-600', 'circle-check'],
+    error:     ['Lỗi', 'text-rose-600', 'circle-x']
+  }[f.status];
+}
+
+function renderAi() {
+  if (!aiState || !$('#ai-files')) return;
+  const job = getJob(aiState.jobId);
+  const hint = $('#ai-job-hint');
+  if (hint) hint.innerHTML = !job ? '' : job.jdText
+    ? `<span class="text-emerald-700">✓ JD có ${job.jdText.length.toLocaleString('vi-VN')} ký tự – AI sẽ chấm điểm theo JD này</span>`
+    : `<span class="text-amber-700">⚠ Job này chưa có JD gốc – AI chỉ chấm theo tên vị trí. <button class="underline font-semibold" data-action="edit-job-from-ai" data-id="${job.id}">Thêm JD</button></span>`;
+  const sel = $('#ai-job'); if (sel) sel.disabled = aiState.running;
+
+  // Progress
+  const prog = $('#ai-progress');
+  if (aiState.running || aiState.total) {
+    const pct = aiState.total ? Math.round(aiState.done / aiState.total * 100) : 0;
+    prog.innerHTML = `<div class="rounded-2xl border border-slate-200 p-3">
+      <div class="flex items-center justify-between text-sm mb-1.5">
+        <span class="font-medium text-slate-700 truncate">${aiState.running ? esc(aiState.note || 'Đang xử lý...') : (aiState.cancel ? 'Đã dừng' : 'Hoàn tất')}</span>
+        <span class="font-semibold text-indigo-700 shrink-0 ml-2">${aiState.done}/${aiState.total}</span>
+      </div>
+      <div class="h-2.5 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full bg-gradient-to-r from-indigo-500 to-fuchsia-500 transition-all duration-500" style="width:${pct}%"></div></div>
+    </div>`;
+  } else prog.innerHTML = '';
+
+  // Danh sách file chưa xong
+  const pending = aiState.files.filter(f => f.status !== 'done');
+  $('#ai-files').innerHTML = pending.length ? `<div class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-1.5">File chờ / lỗi (${pending.length})</div>
+    <div class="space-y-1.5">${pending.map(f => {
+      const [label, cls, icon] = aiFileStatus(f);
+      return `<div class="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 ${f.status === 'error' ? 'bg-rose-50/50 border-rose-200' : 'bg-white'}">
+        ${ic('file-text', 'w-4 h-4 text-slate-400 shrink-0')}
+        <div class="min-w-0 flex-1">
+          <div class="text-sm text-slate-800 truncate">${esc(f.name)} <span class="text-xs text-slate-400">${(f.size / 1024).toFixed(0)} KB</span></div>
+          ${f.error ? `<div class="text-xs text-rose-600">${esc(f.error)}</div>` : ''}
+        </div>
+        <span class="text-xs font-medium ${cls} flex items-center gap-1 shrink-0">${ic(icon, 'w-3.5 h-3.5' + (icon === 'loader-circle' ? ' animate-spin' : ''))}<span class="hidden sm:inline">${label}</span></span>
+        ${!aiState.running ? `<button class="icon-btn-sm" data-action="ai-remove" data-fid="${f.id}" title="Bỏ file">${ic('x', 'w-4 h-4')}</button>` : ''}
+      </div>`;
+    }).join('')}</div>` : '';
+
+  // Kết quả xếp hạng
+  const done = aiState.files.filter(f => f.status === 'done').sort((a, b) => b.result.matchScore - a.result.matchScore);
+  $('#ai-results').innerHTML = done.length ? `<div class="flex items-center gap-2 mb-2">
+      <div class="text-xs font-semibold text-slate-500 uppercase tracking-wide flex-1">Kết quả xếp hạng (${done.length})</div>
+      ${done.some(f => !f.savedId) ? `<button class="btn-success btn-sm" data-action="ai-save-all">${ic('save-all', 'w-3.5 h-3.5')}Lưu tất cả vào Phễu</button>` : ''}
+    </div>
+    <div class="space-y-2.5">${done.map((f, i) => aiResultCard(f, i + 1)).join('')}</div>` : '';
+
+  // Nút điều khiển
+  const ctrl = $('#ai-controls');
+  if (ctrl) {
+    const todo = aiState.files.filter(f => f.status !== 'done').length;
+    const errs = aiState.files.filter(f => f.status === 'error').length;
+    ctrl.innerHTML = aiState.running
+      ? `<button class="btn-danger" data-action="ai-stop">${ic('square', 'w-4 h-4')}Dừng</button>`
+      : `<button class="btn-ghost" data-action="close-modal">Đóng</button>
+         <button class="btn-ai" data-action="ai-run" ${todo && job ? '' : 'disabled'}>${ic('sparkles', 'w-4 h-4')}${errs && errs === todo ? `Chạy lại ${errs} file lỗi` : `Bắt đầu sàng lọc${todo ? ` (${todo})` : ''}`}</button>`;
+  }
+  refreshIcons();
+}
+
+function aiResultCard(f, rank) {
+  const r = f.result;
+  const list = (items, icon, cls) => items.length ? `<ul class="space-y-0.5">${items.map(x => `<li class="flex gap-1.5 text-[13px] ${cls}">${ic(icon, 'w-3.5 h-3.5 mt-0.5 shrink-0')}<span>${esc(x)}</span></li>`).join('')}</ul>` : '';
+  const dup = r.phone && data.candidates.find(c => c.id !== f.savedId && phoneDigits(c.phone) === r.phone);
+  return `<article class="rounded-2xl border ${rank === 1 ? 'border-emerald-300 shadow-md shadow-emerald-100' : 'border-slate-200'} bg-white p-3">
+    <div class="flex items-start gap-3">
+      <div class="relative">${scoreBadge(r.matchScore, 'lg')}<span class="absolute -top-1.5 -left-1.5 w-6 h-6 rounded-full bg-slate-900 text-white text-[11px] font-bold grid place-items-center">#${rank}</span></div>
+      <div class="min-w-0 flex-1">
+        <div class="font-semibold text-slate-900">${esc(r.fullName)}</div>
+        <div class="text-xs text-slate-500 flex flex-wrap gap-x-3 gap-y-0.5 mt-0.5">
+          ${r.experienceYears !== null ? `<span>${ic('award', 'w-3 h-3 inline -mt-0.5')} ${r.experienceYears} năm KN</span>` : ''}
+          ${r.phone ? `<span>${ic('phone', 'w-3 h-3 inline -mt-0.5')} ${esc(fmtPhone(r.phone))}</span>` : '<span class="text-amber-600">Không thấy SĐT</span>'}
+          ${r.email ? `<span class="truncate">${ic('mail', 'w-3 h-3 inline -mt-0.5')} ${esc(r.email)}</span>` : ''}
+        </div>
+        <div class="text-[11px] text-slate-400 truncate mt-0.5">${esc(f.name)}</div>
+        ${dup && !f.savedId ? `<div class="text-[11px] text-amber-700 mt-0.5">⚠ Trùng SĐT với “${esc(dup.name)}” đã có trong phễu</div>` : ''}
+      </div>
+      <div class="shrink-0">
+        ${f.savedId ? `<span class="badge bg-emerald-100 text-emerald-700 !py-1.5 !px-2.5">${ic('check', 'w-3.5 h-3.5')}Đã lưu</span>`
+          : `<button class="btn-primary btn-sm" data-action="ai-save" data-fid="${f.id}">${ic('plus', 'w-3.5 h-3.5')}Lưu vào Phễu</button>`}
+      </div>
+    </div>
+    <div class="grid sm:grid-cols-3 gap-3 mt-3 pt-3 border-t border-slate-100">
+      <div><div class="text-[11px] font-semibold text-emerald-700 uppercase mb-1">Điểm mạnh</div>${list(r.strengths, 'thumbs-up', 'text-slate-700')}</div>
+      <div><div class="text-[11px] font-semibold text-amber-700 uppercase mb-1">Rủi ro cần hỏi</div>${list(r.weaknesses, 'triangle-alert', 'text-slate-700')}</div>
+      <div><div class="text-[11px] font-semibold text-indigo-700 uppercase mb-1">Câu hỏi gợi ý</div>${list(r.interviewQuestions, 'message-circle-question', 'text-slate-700')}</div>
+    </div>
+  </article>`;
+}
+
+function aiAddFiles(fileList) {
+  if (!aiState) return;
+  if (aiState.running) { toast('Đang chạy, hãy đợi xong rồi thêm file', 'info'); return; }
+  let added = 0, skipped = 0;
+  for (const file of Array.from(fileList || [])) {
+    const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+    if (!isPdf) { skipped++; continue; }
+    if (aiState.files.some(f => f.name === file.name && f.size === file.size)) continue;
+    aiState.files.push({ id: uid(), file, name: file.name, size: file.size, status: 'pending', error: '', text: null, result: null, savedId: null });
+    added++;
+  }
+  if (skipped) toast(`Bỏ qua ${skipped} file không phải PDF`, 'error');
+  if (added) toast(`Đã thêm ${added} file PDF`);
+  renderAi();
+}
+
+async function aiRun() {
+  if (!aiState || aiState.running) return;
+  if (!settings.apiKey) { toast('Cần nhập Gemini API Key', 'error'); openSettings(); return; }
+  const job = getJob(aiState.jobId);
+  if (!job) { toast('Hãy chọn Job mục tiêu', 'error'); return; }
+  const queue = aiState.files.filter(f => f.status !== 'done');
+  if (!queue.length) { toast('Chưa có file PDF nào cần xử lý', 'error'); return; }
+  const st = aiState;
+  st.running = true; st.cancel = false; st.total = queue.length; st.done = 0;
+  queue.forEach(f => { f.status = 'pending'; f.error = ''; });
+  renderAi();
+  let ok = 0, fail = 0;
+  for (let i = 0; i < queue.length; i++) {
+    if (st.cancel) break;
+    const f = queue[i];
+    const prefix = `(${i + 1}/${queue.length}) ${f.name}`;
+    try {
+      f.status = 'reading'; st.note = `${prefix} – đang đọc PDF`; renderAi();
+      if (!f.text) f.text = await extractPdfText(f.file);
+      if (f.text.replace(/\s/g, '').length < 80) throw aiError('PDF không có lớp chữ (CV dạng ảnh/scan) – không đọc được nội dung');
+      if (st.cancel) { f.status = 'pending'; break; }
+      f.status = 'analyzing'; st.note = `${prefix} – AI đang chấm điểm`; renderAi();
+      const raw = await analyzeCv(job, f.text, f.name, (wait) => { st.note = `${prefix} – bị giới hạn tốc độ, thử lại sau ${wait / 1000}s`; renderAi(); });
+      f.result = normalizeCvResult(raw, f.name);
+      f.jobId = job.id;
+      f.status = 'done'; ok++;
+    } catch (e) {
+      f.status = 'error'; f.error = e.message || String(e); fail++;
+      if (e.fatal) { st.cancel = true; toast(f.error, 'error'); }
+    }
+    st.done = i + 1;
+    renderAi();
+    if (i < queue.length - 1 && !st.cancel) {
+      const until = Date.now() + AI_DELAY_MS;
+      while (Date.now() < until && !st.cancel) {
+        st.note = `Nghỉ ${((until - Date.now()) / 1000).toFixed(1)}s trước file tiếp theo (tránh giới hạn tốc độ)...`;
+        if ($('#ai-progress')) renderAi();
+        await sleep(250);
+      }
+    }
+  }
+  st.running = false;
+  st.note = '';
+  if (aiState === st && $('#ai-files')) renderAi();
+  else if (aiState === st) aiState = null;
+  if (ok || fail) toast(st.cancel && !fail ? `Đã dừng – xong ${ok} CV` : `Hoàn tất: ${ok} CV đã chấm${fail ? `, ${fail} lỗi` : ''}`, fail && !ok ? 'error' : 'success');
+}
+
+function aiSave(fid, silent = false) {
+  const f = aiState?.files.find(x => x.id === fid);
+  if (!f || !f.result || f.savedId) return false;
+  const r = f.result;
+  const bullet = a => a.map(x => '• ' + x).join('\n');
+  const now = new Date().toISOString();
+  const c = {
+    id: uid(), name: r.fullName, phone: r.phone, email: r.email, jobId: f.jobId || aiState.jobId, cvLink: '',
+    score: r.matchScore, experienceYears: r.experienceYears,
+    strengths: bullet(r.strengths), weaknesses: bullet(r.weaknesses),
+    questions: r.interviewQuestions.map((q, i) => `${i + 1}. ${q}`).join('\n'),
+    notes: `Sàng lọc bằng AI ngày ${fmtDate(todayStr())} từ file "${f.name}".`,
+    status: 'new', interviewDate: '', onboardDate: '', warrantyDays: null, commission: null, paidDate: null,
+    createdAt: now, updatedAt: now
+  };
+  data.candidates.unshift(c);
+  f.savedId = c.id;
+  if (!silent) { save(); renderAi(); renderToolbar(); renderNav(); if (UI.tab !== 'templates') { $('#view').innerHTML = VIEWS[UI.tab](); refreshIcons(); } toast(`Đã lưu ${c.name} vào Phễu`); }
+  return true;
+}
+
+function aiSaveAll() {
+  if (!aiState) return;
+  const list = aiState.files.filter(f => f.status === 'done' && !f.savedId);
+  let n = 0;
+  list.forEach(f => { if (aiSave(f.id, true)) n++; });
+  save(); renderAi(); $('#view').innerHTML = VIEWS[UI.tab](); renderNav(); refreshIcons();
+  toast(`Đã lưu ${n} ứng viên vào Phễu`);
+}
+
+/* =========================================================
+   SỰ KIỆN
+   ========================================================= */
+const ACTIONS = {
+  'tab': el => setTab(el.dataset.tab),
+  'open-settings': () => openSettings(),
+  'install-app': () => installApp(),
+  'backup': () => backup(),
+  'restore': () => { const i = $('#restore-input'); i.value = ''; i.click(); },
+  'clear-sample': () => clearSample(),
+  'load-sample': () => loadSample(),
+  'restore-templates': () => restoreTemplates(),
+  'wipe-all': () => wipeAll(),
+  'close-modal': () => closeModal(),
+  'modal-backdrop': () => { /* tránh mất dữ liệu đang nhập: không đóng khi chạm nền */ },
+  'toggle-key': () => { const i = $('#api-key-input'); if (i) i.type = i.type === 'password' ? 'text' : 'password'; },
+  'test-ai': el => testAi(el),
+  'goto-stage': el => { UI.pipe.status = el.dataset.stage; UI.pipe.jobId = ''; UI.pipe.q = ''; setTab('pipeline'); },
+  'goto-job-candidates': el => { UI.pipe.jobId = el.dataset.id; UI.pipe.status = ''; UI.pipe.q = ''; setTab('pipeline'); },
+  // Job
+  'add-job': () => openJobForm(),
+  'quick-job': () => openJobForm(null, { focusQuick: true }),
+  'dup-job': el => openJobForm(null, { from: el.dataset.id }),
+  'edit-job': el => openJobForm(el.dataset.id),
+  'qf-pick': (el, e) => { if (e.target.closest('button,a,input')) return; $('#qf-file')?.click(); },
+  'qf-remove': el => { const f = qfFiles.find(x => x.id === el.dataset.fid); if (f?.url) URL.revokeObjectURL(f.url); qfFiles = qfFiles.filter(x => x.id !== el.dataset.fid); renderQfFiles(); },
+  'qf-run': el => qfRun(el),
+  'edit-job-from-ai': el => { if (aiState && aiState.running) return; closeModal(true); openJobForm(el.dataset.id); },
+  'delete-job': el => deleteJob(el.dataset.id),
+  'copy-post': el => { const j = getJob(el.dataset.id); copyText(j?.postText, 'Đã copy bài đăng – dán vào Facebook/Zalo thôi!'); },
+  'job-filter': el => { UI.jobFilter.status = el.dataset.status; render(); },
+  'ai-write-post': el => aiWritePost(el),
+  'copy-field': el => { const f = el.closest('#modal-root')?.querySelector(`[name="${el.dataset.field}"]`); copyText(f?.value); },
+  // Ứng viên
+  'add-candidate': () => openCandidateForm(),
+  'edit-candidate': el => openCandidateForm(el.dataset.id),
+  'delete-candidate': el => deleteCandidate(el.dataset.id),
+  'cand-next': el => { const c = getCand(el.dataset.id); if (!c) return; const i = FLOW.indexOf(c.status); if (i > -1 && i < FLOW.length - 1) setCandidateStatus(c.id, FLOW[i + 1]); },
+  'copy-phone': el => copyText(el.dataset.phone, `Đã copy SĐT ${fmtPhone(el.dataset.phone)}`),
+  'pipe-view': el => { UI.pipe.view = el.dataset.view; saveUI(); render(); },
+  'pipe-clear': () => { UI.pipe.q = ''; UI.pipe.jobId = ''; UI.pipe.status = ''; render(); },
+  'mark-paid': el => togglePaid(el.dataset.id, true),
+  // Mẫu
+  'add-template': el => openTemplateForm(null, el.dataset.group),
+  'edit-template': el => openTemplateForm(el.dataset.id),
+  'delete-template': el => {
+    const t = data.templates.find(x => x.id === el.dataset.id); if (!t) return;
+    if (!confirm(`Xóa mẫu "${t.title}"?${t.builtin ? '\n(Mẫu mặc định có thể khôi phục trong Cài đặt AI)' : ''}`)) return;
+    data.templates = data.templates.filter(x => x.id !== t.id); save(); render(); toast('Đã xóa mẫu');
+  },
+  'copy-template': el => { const t = data.templates.find(x => x.id === el.dataset.id); copyText(t?.content, `Đã copy: ${t?.title || ''}`); },
+  // Hoa hồng
+  'comm-filter': el => { UI.commFilter = el.dataset.status; render(); },
+  // AI
+  'open-ai': el => openAiModal(el.dataset.job),
+  'ai-pick': (el, e) => { if (e.target.closest('button,a,input')) return; $('#ai-file-input')?.click(); },
+  'ai-remove': el => { if (!aiState) return; aiState.files = aiState.files.filter(f => f.id !== el.dataset.fid); renderAi(); },
+  'ai-run': () => aiRun(),
+  'ai-stop': () => { if (aiState) { aiState.cancel = true; aiState.note = 'Đang dừng sau file hiện tại...'; renderAi(); } },
+  'ai-save': el => aiSave(el.dataset.fid),
+  'ai-save-all': () => aiSaveAll()
+};
+
+const CHANGES = {
+  'job-status': el => { const j = getJob(el.dataset.id); if (!j) return; j.status = el.value; save(); render(); toast(`Job "${j.title}" → ${j.status}`); },
+  'cand-status': el => setCandidateStatus(el.dataset.id, el.value),
+  'cand-field': el => updateCandField(el.dataset.id, el.dataset.field, el.value),
+  'toggle-paid': el => togglePaid(el.dataset.id, el.checked),
+  'pipe-job': el => { UI.pipe.jobId = el.value; $('#pipe-list').innerHTML = pipeListHtml(); refreshIcons(); },
+  'pipe-status': el => { UI.pipe.status = el.value; $('#pipe-list').innerHTML = pipeListHtml(); refreshIcons(); },
+  'cand-form-job': el => { const j = getJob(el.value); const i = $('#cand-commission'); if (i) i.placeholder = `Theo Job: ${nf.format(Number(j?.commission) || 0)}`; },
+  'ai-job': el => {
+    if (!aiState) return;
+    const had = aiState.files.some(f => f.status === 'done' && !f.savedId);
+    if (had && !confirm('Đổi Job sẽ xóa kết quả chưa lưu để chấm lại theo JD mới. Tiếp tục?')) { el.value = aiState.jobId; return; }
+    aiState.jobId = el.value;
+    aiState.files = aiState.files.filter(f => !f.savedId).map(f => ({ ...f, status: 'pending', result: null, error: '' }));
+    aiState.total = 0; aiState.done = 0;
+    renderAi();
+  }
+};
+
+const INPUTS = {
+  'job-search': el => { UI.jobFilter.q = el.value; $('#jobs-list').innerHTML = jobsListHtml(); refreshIcons(); },
+  'pipe-search': el => { UI.pipe.q = el.value; $('#pipe-list').innerHTML = pipeListHtml(); refreshIcons(); }
+};
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-action]');
+  if (!el) return;
+  const fn = ACTIONS[el.dataset.action];
+  if (!fn) return;
+  if (el.tagName === 'A') return;
+  e.preventDefault();
+  fn(el, e);
+});
+document.addEventListener('change', e => {
+  const el = e.target;
+  if (el.id === 'restore-input') { restoreFromFile(el.files[0]); return; }
+  if (el.id === 'ai-file-input') { aiAddFiles(el.files); el.value = ''; return; }
+  if (el.id === 'qf-file') { qfAddFiles(el.files); el.value = ''; return; }
+  const fn = el.dataset && CHANGES[el.dataset.change];
+  if (fn) fn(el);
+});
+document.addEventListener('input', e => {
+  const fn = e.target.dataset && INPUTS[e.target.dataset.input];
+  if (fn) fn(e.target);
+});
+document.addEventListener('submit', e => {
+  const f = e.target;
+  const handlers = { job: submitJob, candidate: submitCandidate, template: submitTemplate, settings: submitSettings };
+  const h = handlers[f.dataset.form];
+  if (h) { e.preventDefault(); h(f); }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && $('#modal-root').children.length) closeModal();
+});
+
+// Kéo thả PDF
+document.addEventListener('dragover', e => {
+  e.preventDefault();
+  const dz = $('#ai-drop') || $('#qf-drop');
+  if (dz) dz.classList.toggle('!bg-indigo-100', !!e.target.closest('#ai-drop, #qf-box'));
+});
+document.addEventListener('dragleave', e => {
+  const dz = $('#ai-drop') || $('#qf-drop');
+  if (dz && !e.relatedTarget) dz.classList.remove('!bg-indigo-100');
+});
+document.addEventListener('drop', e => {
+  e.preventDefault();
+  const dz = $('#ai-drop') || $('#qf-drop');
+  if (dz) dz.classList.remove('!bg-indigo-100');
+  const files = e.dataTransfer?.files;
+  if (!files?.length) return;
+  if ($('#qf-box')) { qfAddFiles(files); return; }
+  if (!aiState) { toast('Mở “Sàng lọc CV bằng AI” hoặc form Thêm Job rồi thả file vào khung', 'info'); return; }
+  aiAddFiles(files);
+});
+// Dán ảnh chụp màn hình (Ctrl+V) vào khung Tự điền
+document.addEventListener('paste', e => {
+  if (!e.target.closest || !e.target.closest('#qf-box')) return;
+  const imgs = Array.from(e.clipboardData?.items || []).filter(it => it.kind === 'file' && /^image\//.test(it.type)).map(it => it.getAsFile()).filter(Boolean);
+  if (!imgs.length) return;
+  e.preventDefault();
+  qfAddFiles(imgs.map((f, i) => new File([f], `anh-dan-${Date.now().toString(36)}${i ? '-' + i : ''}.${(f.type.split('/')[1] || 'png').replace('jpeg', 'jpg')}`, { type: f.type })));
+  toast('Đã thêm ảnh chụp màn hình');
+});
+
+window.addEventListener('beforeunload', e => {
+  if (aiState && aiState.running) { e.preventDefault(); e.returnValue = ''; }
+});
+window.addEventListener('storage', e => {
+  if (e.key === LS_DATA && e.newValue && !$('#modal-root').children.length) {
+    try { data = normalizeData(JSON.parse(e.newValue)); render(); toast('Dữ liệu vừa cập nhật từ tab khác', 'info'); } catch {}
+  }
+});
+// Làm mới nhắc việc khi quay lại app sau thời gian dài (qua ngày mới)
+let lastDay = todayStr();
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && todayStr() !== lastDay && !$('#modal-root').children.length) { lastDay = todayStr(); render(); }
+});
+
+/* =========================================================
+   KHỞI ĐỘNG
+   ========================================================= */
+load();
+render();
+if (!window.lucide) console.warn('Không tải được Lucide Icons (offline?) – giao diện vẫn hoạt động nhưng thiếu biểu tượng.');
+
+// Lối tắt từ icon app (giữ icon trên Windows/Android): ?action=screen | quick-job
+(() => {
+  const params = new URLSearchParams(location.search);
+  const act = params.get('action');
+  if (!act) return;
+  history.replaceState(null, '', location.pathname);
+  if (act === 'screen') { setTab('pipeline'); openAiModal(); }
+  if (act === 'quick-job') { setTab('jobs'); openJobForm(null, { focusQuick: true }); }
+})();
+
+// Cài như app (PWA): chỉ chạy khi mở qua http(s), không chạy khi mở file trực tiếp
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(err => console.warn('Không đăng ký được service worker:', err));
+  });
+}
+</script>
+</body>
+</html>
