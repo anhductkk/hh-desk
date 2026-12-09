@@ -4,7 +4,7 @@
  * - Không bao giờ lưu cache các lệnh gọi AI (Google Gemini).
  * Khi phát hành bản mới, tăng VERSION để xóa cache cũ.
  */
-const VERSION = 'hh-desk-v4';
+const VERSION = 'hh-desk-v5';
 const SHELL_CACHE = `${VERSION}-shell`;
 const CDN_CACHE = `${VERSION}-cdn`;
 

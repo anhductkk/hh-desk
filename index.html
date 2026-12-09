@@ -153,7 +153,7 @@ const UI = {
   jobFilter: { q: '', status: '' },
   pipe: { q: '', jobId: '', status: '', view: 'kanban' },
   commFilter: '',
-  social: { q: '', channel: '', group: 'place' }
+  social: { q: '', channel: '', group: 'place', view: 'job', jobId: '' }
 };
 let aiState = null;
 
@@ -271,7 +271,7 @@ function save(showError = true) {
   }
 }
 function saveSettings() { try { localStorage.setItem(LS_SETTINGS, JSON.stringify(settings)); } catch {} }
-function saveUI() { try { localStorage.setItem(LS_UI, JSON.stringify({ tab: UI.tab, pipeView: UI.pipe.view })); } catch {} }
+function saveUI() { try { localStorage.setItem(LS_UI, JSON.stringify({ tab: UI.tab, pipeView: UI.pipe.view, socialView: UI.social.view })); } catch {} }
 
 function normalizeData(d) {
   d = d && typeof d === 'object' ? d : {};
@@ -306,6 +306,7 @@ function load() {
     const u = JSON.parse(localStorage.getItem(LS_UI) || '{}');
     if (TABS.some(t => t.key === u.tab)) UI.tab = u.tab;
     if (u.pipeView === 'list' || u.pipeView === 'kanban') UI.pipe.view = u.pipeView;
+    if (u.socialView === 'job' || u.socialView === 'post') UI.social.view = u.socialView;
   } catch {}
 }
 
@@ -877,6 +878,8 @@ function jobCard(j) {
     <button class="mt-2 text-xs text-slate-500 hover:text-indigo-600 text-left flex items-center gap-1" data-action="goto-job-candidates" data-id="${j.id}">
       ${ic('users', 'w-3.5 h-3.5')}${cands.length} ứng viên · ${onb} đã nhận việc ${ic('chevron-right', 'w-3 h-3')}
     </button>
+    ${(() => { const ps = data.posts.filter(p => p.jobId === j.id); return `<button class="mt-1 text-xs text-slate-500 hover:text-indigo-600 text-left flex items-center gap-1" data-action="goto-job-social" data-id="${j.id}">
+      ${ic('megaphone', 'w-3.5 h-3.5')}${ps.length ? `Đã đăng ${new Set(ps.map(p => p.place || p.channel)).size} nơi · ${ps.reduce((s, p) => s + postCvs(p), 0)} CV từ bài đăng` : 'Chưa ghi bài đăng nào'} ${ic('chevron-right', 'w-3 h-3')}</button>`; })()}
     <div class="mt-3 rounded-xl bg-slate-50 border border-slate-100 p-3 flex-1">
       <div class="flex items-center gap-2 mb-1.5">
         <span class="text-xs font-semibold text-slate-600 flex-1 flex items-center gap-1">${ic('megaphone', 'w-3.5 h-3.5')}Bài đăng tuyển</span>
@@ -1431,7 +1434,7 @@ function renderSocial() {
   const sum = k => recent.reduce((s, p) => s + (Number(p.stats?.[k]) || 0), 0);
   const cvs = recent.reduce((s, p) => s + postCvs(p), 0);
   const need = jobsNeedPosting();
-  const f = UI.social || (UI.social = { q: '', channel: '', group: 'place' });
+  const f = UI.social;
   const groups = socialGroups(f.group);
   const maxAvg = Math.max(1, ...groups.map(g => g.avg));
   return `
@@ -1472,20 +1475,30 @@ function renderSocial() {
     </section>
   </div>
   <div class="flex flex-wrap gap-2 mb-3">
+    <div class="inline-flex rounded-xl border border-slate-200 bg-white p-0.5 shrink-0">
+      ${[['job', 'Theo job', 'briefcase'], ['post', 'Từng bài', 'layout-grid']].map(([k, l, i]) => `<button class="px-3 py-1.5 rounded-lg text-sm font-medium flex items-center gap-1.5 ${f.view === k ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:bg-slate-50'}" data-action="social-view" data-view="${k}">${ic(i, 'w-4 h-4')}${l}</button>`).join('')}
+    </div>
     <div class="relative flex-1 min-w-[12rem]"><span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">${ic('search', 'w-4 h-4')}</span>
       <input class="input !pl-9" data-input="social-search" value="${esc(f.q)}" placeholder="Tìm theo job, nhóm, nội dung..."></div>
+    <select class="input !w-auto max-w-[14rem]" data-change="social-job"><option value="">Tất cả job</option>
+      ${data.jobs.filter(j => j.status === 'Đang tuyển' || data.posts.some(p => p.jobId === j.id) || j.id === f.jobId).map(j => `<option value="${j.id}" ${f.jobId === j.id ? 'selected' : ''}>${esc(j.title)}</option>`).join('')}</select>
     <select class="input !w-auto" data-change="social-channel"><option value="">Tất cả kênh</option>
       ${Object.entries(SOCIAL_CHANNELS).map(([k, l]) => `<option value="${k}" ${f.channel === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
   </div>
   <div id="posts-list">${postsListHtml()}</div>`;
 }
 
-function postsListHtml() {
-  const f = UI.social || { q: '', channel: '' };
+function filteredPosts() {
+  const f = UI.social;
   const q = (f.q || '').toLowerCase().trim();
-  const list = data.posts.filter(p => (!f.channel || p.channel === f.channel) &&
+  return data.posts.filter(p => (!f.channel || p.channel === f.channel) && (!f.jobId || p.jobId === f.jobId) &&
     (!q || [getJob(p.jobId)?.title, p.place, p.text, p.note].join(' ').toLowerCase().includes(q)))
     .sort((a, b) => (b.postedAt || '').localeCompare(a.postedAt || '') || (b.createdAt || '').localeCompare(a.createdAt || ''));
+}
+
+function postsListHtml() {
+  if (UI.social.view !== 'post') return jobBoardsHtml();
+  const list = filteredPosts();
   if (!list.length) return `<div class="card p-8 text-center text-slate-500">${ic('megaphone', 'w-8 h-8 mx-auto mb-2 text-slate-300')}
     <p class="font-medium text-slate-700">Chưa có bài đăng nào</p><p class="text-sm mt-1">Bấm “Ghi bài đăng” mỗi khi bạn đăng tin lên nhóm Facebook/Zalo.</p></div>`;
   return `<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">${list.map(postCard).join('')}</div>`;
@@ -1520,15 +1533,109 @@ function postCard(p) {
   </article>`;
 }
 
+/* ---------- Xem theo job: 1 job đăng nhiều nơi ---------- */
+function placeStats() {
+  // Điểm trung bình theo nhóm/trang trên mọi job – dùng để gợi ý nơi nên đăng tiếp
+  const m = new Map();
+  for (const p of data.posts) {
+    if (!p.place) continue;
+    const g = m.get(p.place) || { place: p.place, url: p.placeUrl || '', channel: p.channel, n: 0, score: 0 };
+    g.n++; g.score += postScore(p); if (p.placeUrl) g.url = p.placeUrl; g.channel = p.channel;
+    m.set(p.place, g);
+  }
+  return [...m.values()].map(g => ({ ...g, avg: g.score / g.n })).sort((a, b) => b.avg - a.avg);
+}
+
+function jobBoardsHtml() {
+  const f = UI.social;
+  const posts = filteredPosts();
+  const byJob = new Map();
+  for (const p of posts) { const k = p.jobId || ''; (byJob.get(k) || byJob.set(k, []).get(k)).push(p); }
+  // Job đang tuyển chưa đăng bài nào cũng hiện (khi không lọc theo kênh/từ khóa)
+  if (!f.q && !f.channel) for (const j of data.jobs) if (j.status === 'Đang tuyển' && !byJob.has(j.id) && (!f.jobId || f.jobId === j.id)) byJob.set(j.id, []);
+  if (!byJob.size) return `<div class="card p-8 text-center text-slate-500">${ic('megaphone', 'w-8 h-8 mx-auto mb-2 text-slate-300')}
+    <p class="font-medium text-slate-700">Không có bài đăng phù hợp</p><p class="text-sm mt-1">Bấm “Ghi bài đăng” mỗi khi bạn đăng tin lên nhóm Facebook/Zalo.</p></div>`;
+  const places = placeStats();
+  const boards = [...byJob.entries()].map(([jobId, list]) => ({ jobId, list, j: getJob(jobId), score: list.reduce((s, p) => s + postScore(p), 0), last: list.map(p => p.postedAt).sort().pop() || '' }))
+    .sort((a, b) => (a.j?.status === 'Đang tuyển' ? 0 : 1) - (b.j?.status === 'Đang tuyển' ? 0 : 1) || b.last.localeCompare(a.last));
+  return `<div class="space-y-3">${boards.map(b => jobBoard(b, places)).join('')}</div>`;
+}
+
+function jobBoard({ jobId, list, j }, places) {
+  const t = todayStr();
+  const tot = k => list.reduce((s, p) => s + (k === 'cvs' ? postCvs(p) : Number(p.stats?.[k]) || 0), 0);
+  const rows = [...list].sort((a, b) => postScore(b) - postScore(a));
+  const best = rows.length > 1 && postScore(rows[0]) > 0 ? rows[0].id : '';
+  const last = list.map(p => p.postedAt).sort().pop();
+  const lastDays = last ? diffDays(last, t) : null;
+  const chans = Object.entries(list.reduce((m, p) => (m[p.channel] = (m[p.channel] || 0) + 1, m), {}));
+  const pending = list.reduce((s, p) => s + (p.leads || []).filter(l => !l.done && (l.kind === 'candidate' || l.kind === 'question')).length, 0);
+  const used = new Set(list.map(p => p.place).filter(Boolean));
+  const suggest = jobId ? places.filter(g => !used.has(g.place) && g.avg > 0).slice(0, 3) : [];
+  const cell = (v, cls = '') => `<div class="text-center text-sm font-semibold ${v ? 'text-slate-800' : 'text-slate-300'} ${cls}">${v}</div>`;
+  return `<section class="card p-3 sm:p-4 min-w-0">
+    <div class="flex items-start gap-2 min-w-0">
+      <div class="min-w-0 flex-1">
+        <div class="font-semibold text-slate-900 truncate">${esc(j?.title || '(không gắn job)')}</div>
+        <div class="text-xs text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-1 mt-0.5">
+          ${j?.company ? `<span class="truncate max-w-[12rem]">${esc(j.company)}</span>` : ''}
+          ${j ? `<span class="badge ${JOB_STATUS_STYLE[j.status] || 'bg-slate-100 text-slate-600'} !py-0">${esc(j.status)}</span>` : ''}
+          <span>${list.length ? `${new Set(list.map(p => p.place || p.channel)).size} nơi · ${list.length} bài` : '<span class="text-rose-600">Chưa đăng ở đâu</span>'}</span>
+          ${lastDays !== null ? `<span class="${lastDays >= 3 && j?.status === 'Đang tuyển' ? 'text-amber-600' : ''}">lần cuối ${lastDays === 0 ? 'hôm nay' : lastDays + ' ngày trước'}</span>` : ''}
+          ${chans.map(([c, n]) => `<span class="badge bg-slate-100 text-slate-600 !py-0">${esc(SOCIAL_CHANNELS[c] || 'Khác')} ${n}</span>`).join('')}
+          ${pending ? `<span class="text-rose-600 font-medium">${pending} comment chưa xử lý</span>` : ''}
+        </div>
+      </div>
+      ${jobId ? `<button class="btn-primary btn-sm shrink-0" data-action="add-post" data-job="${jobId}">${ic('plus', 'w-3.5 h-3.5')}Đăng thêm</button>` : ''}
+    </div>
+    ${list.length ? `
+    <div class="mt-3 rounded-xl border border-slate-100 overflow-hidden">
+      <div class="hidden sm:grid grid-cols-[minmax(0,1fr)_repeat(5,3.25rem)_6.5rem] gap-1 px-3 py-1.5 bg-slate-50 text-[11px] font-medium text-slate-500">
+        <div>Nơi đăng</div>${STAT_FIELDS.map(([k, l, i]) => `<div class="flex justify-center" title="${l}">${ic(i, 'w-3.5 h-3.5')}</div>`).join('')}<div></div>
+      </div>
+      ${rows.map(p => {
+        const [rl, rc] = postRating(p);
+        return `<div class="grid grid-cols-5 sm:grid-cols-[minmax(0,1fr)_repeat(5,3.25rem)_6.5rem] gap-1 px-3 py-2 border-t border-slate-100 first:border-t-0 sm:first:border-t items-center ${p.id === best ? 'bg-emerald-50/60' : ''}">
+          <div class="col-span-5 sm:col-span-1 min-w-0 flex items-center gap-2">
+            <div class="min-w-0 flex-1">
+              <div class="text-sm font-medium text-slate-800 truncate">${p.id === best ? '🏆 ' : ''}${esc(p.place || SOCIAL_CHANNELS[p.channel] || 'Khác')}</div>
+              <div class="text-[11px] text-slate-500 truncate">${esc(SOCIAL_CHANNELS[p.channel] || 'Khác')} · ${fmtDate(p.postedAt)} · <span class="badge ${rc} !py-0 !text-[10px]">${rl}</span></div>
+            </div>
+            <div class="flex sm:hidden gap-1 shrink-0">${postRowActions(p)}</div>
+          </div>
+          ${STAT_FIELDS.map(([k, l]) => `<div class="min-w-0"><div class="sm:hidden text-center text-[10px] text-slate-400 truncate">${l}</div>${cell(k === 'cvs' ? postCvs(p) : Number(p.stats?.[k]) || 0, k === 'cvs' ? '!text-emerald-700' : '')}</div>`).join('')}
+          <div class="hidden sm:flex justify-end gap-1">${postRowActions(p)}</div>
+        </div>`;
+      }).join('')}
+      ${rows.length > 1 ? `<div class="grid grid-cols-5 sm:grid-cols-[minmax(0,1fr)_repeat(5,3.25rem)_6.5rem] gap-1 px-3 py-2 border-t border-slate-200 bg-slate-50 items-center">
+        <div class="col-span-5 sm:col-span-1 text-xs font-semibold text-slate-600">Tổng ${rows.length} bài</div>
+        ${STAT_FIELDS.map(([k]) => cell(tot(k), k === 'cvs' ? '!text-emerald-700' : '')).join('')}<div class="hidden sm:block"></div>
+      </div>` : ''}
+    </div>` : ''}
+    ${suggest.length ? `<div class="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+      <span class="text-slate-500">${ic('lightbulb', 'w-3.5 h-3.5 inline -mt-0.5')} Chưa đăng job này ở nhóm hiệu quả:</span>
+      ${suggest.map(g => `<button class="badge bg-indigo-50 text-indigo-700 hover:bg-indigo-100" data-action="add-post" data-job="${jobId}" data-place="${esc(g.place)}">+ ${esc(g.place)}</button>`).join('')}
+    </div>` : ''}
+  </section>`;
+}
+
+function postRowActions(p) {
+  const pend = (p.leads || []).filter(l => !l.done && (l.kind === 'candidate' || l.kind === 'question')).length;
+  return `<button class="icon-btn-sm relative" data-action="edit-post" data-id="${p.id}" title="Cập nhật số liệu">${ic('chart-column', 'w-4 h-4')}</button>
+    <button class="icon-btn-sm relative" data-action="open-comments" data-id="${p.id}" title="Lọc comment">${ic('filter', 'w-4 h-4')}${pend ? `<span class="absolute -top-1 -right-1 min-w-[1rem] h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] leading-4 text-center">${pend}</span>` : ''}</button>
+    ${p.url ? `<a class="icon-btn-sm" href="${esc(p.url)}" target="_blank" rel="noopener" title="Mở bài">${ic('external-link', 'w-4 h-4')}</a>` : ''}`;
+}
+
 function knownPlaces() {
   const m = new Map();
   for (const p of [...data.posts].sort((a, b) => (a.postedAt || '').localeCompare(b.postedAt || ''))) if (p.place) m.set(p.place, p.placeUrl || '');
   return m;
 }
 
-function openPostForm(id, jobId) {
+function openPostForm(id, jobId, place) {
   const p = id ? getPost(id) : null;
-  const v = p || { jobId: jobId || '', channel: data.profile.channel === 'linkedin' ? 'linkedin' : data.profile.channel === 'zalo' ? 'zalo' : 'facebook', place: '', placeUrl: '', url: '', postedAt: todayStr(), text: getJob(jobId)?.postText || '', stats: {}, note: '' };
+  const pl = place ? placeStats().find(g => g.place === place) : null;
+  const v = p || { jobId: jobId || '', channel: pl?.channel || (data.profile.channel === 'linkedin' ? 'linkedin' : data.profile.channel === 'zalo' ? 'zalo' : 'facebook'), place: pl?.place || '', placeUrl: pl?.url || '', url: '', postedAt: todayStr(), text: getJob(jobId)?.postText || '', stats: {}, note: '' };
   const places = knownPlaces();
   openModal({
     title: p ? 'Bài đăng & số liệu' : 'Ghi bài đăng mới',
@@ -3035,7 +3142,9 @@ const ACTIONS = {
   'job-filter': el => { UI.jobFilter.status = el.dataset.status; render(); },
   'ai-write-post': el => aiWritePost(el),
   'ai-rewrite': el => aiRewrite(el),
-  'add-post': el => openPostForm(null, el.dataset.job),
+  'add-post': el => openPostForm(null, el.dataset.job, el.dataset.place),
+  'social-view': el => { UI.social.view = el.dataset.view; saveUI(); render(); },
+  'goto-job-social': el => { Object.assign(UI.social, { jobId: el.dataset.id, view: 'job', q: '', channel: '' }); setTab('social'); },
   'edit-post': el => openPostForm(el.dataset.id),
   'delete-post': el => deletePost(el.dataset.id),
   'copy-open-place': () => copyOpenPlace(),
@@ -3084,6 +3193,7 @@ const CHANGES = {
   'job-status': el => { const j = getJob(el.dataset.id); if (!j) return; j.status = el.value; save(); render(); toast(`Job "${j.title}" → ${j.status}`); },
   'cand-status': el => setCandidateStatus(el.dataset.id, el.value),
   'social-group': el => { UI.social.group = el.value; render(); },
+  'social-job': el => { UI.social.jobId = el.value; $('#posts-list').innerHTML = postsListHtml(); refreshIcons(); },
   'social-channel': el => { UI.social.channel = el.value; $('#posts-list').innerHTML = postsListHtml(); refreshIcons(); },
   'post-form-job': el => { const f = $('#post-form'); const j = getJob(el.value); if (f && j?.postText && !f.text.value.trim()) f.text.value = j.postText; },
   'cm-files': el => { cmFiles = [...cmFiles, ...[...el.files].filter(f => f.type.startsWith('image/'))].slice(0, 8); el.value = ''; $('#cm-files').textContent = cmFiles.length ? `${cmFiles.length} ảnh: ${cmFiles.map(f => f.name).join(', ')}` : ''; },
