@@ -103,8 +103,8 @@
 const LS_DATA = 'hhdesk.data.v1';
 const LS_SETTINGS = 'hhdesk.settings.v1';
 const LS_UI = 'hhdesk.ui.v1';
-const DEFAULT_MODEL = 'gemini-2.5-flash';
-const MODEL_SUGGESTIONS = ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-2.5-pro'];
+// Bí danh luôn trỏ tới bản Flash mới nhất của Google; danh sách thật được tải theo API key trong Cài đặt AI.
+const DEFAULT_MODEL = 'gemini-flash-latest';
 const AI_DELAY_MS = 2500;
 const JOB_SOURCES = ['Recruitery', 'Aniday', 'TopCV', 'Khách lẻ', 'LinkedIn', 'Facebook', 'Khác'];
 const JOB_STATUSES = ['Đang tuyển', 'Tạm dừng', 'Đã chốt'];
@@ -1567,6 +1567,7 @@ function openModal({ title, body, footer = '', size = 'sm:max-w-lg' }) {
 }
 
 function closeModal(force = false) {
+  if (modelScan) modelScan.cancel = true;
   if (!force && aiState && aiState.running) {
     if (!confirm('AI đang sàng lọc CV. Dừng lại và đóng cửa sổ?')) return;
     aiState.cancel = true;
@@ -1592,19 +1593,18 @@ function openSettings() {
       <div>
         <label class="label">Gemini API Key</label>
         <div class="relative">
-          <input class="input !pr-11 font-mono" id="api-key-input" name="apiKey" type="password" autocomplete="off" spellcheck="false" value="${esc(settings.apiKey)}" placeholder="AIza...">
+          <input class="input !pr-11 font-mono" id="api-key-input" name="apiKey" data-input="api-key" type="password" autocomplete="off" spellcheck="false" value="${esc(settings.apiKey)}" placeholder="AIza...">
           <button type="button" class="absolute right-1 top-1/2 -translate-y-1/2 icon-btn-sm" data-action="toggle-key" title="Hiện/ẩn">${ic('eye', 'w-4 h-4')}</button>
         </div>
       </div>
       <div>
         <label class="label">Model</label>
-        <input class="input font-mono" name="model" list="model-list" value="${esc(settings.model || DEFAULT_MODEL)}" placeholder="${DEFAULT_MODEL}">
-        <datalist id="model-list">${MODEL_SUGGESTIONS.map(m => `<option value="${m}">`).join('')}</datalist>
-        <p class="text-xs text-slate-500 mt-1">Mặc định <code class="bg-slate-100 px-1 rounded">${DEFAULT_MODEL}</code> – nhanh, miễn phí. Có thể gõ tên model khác.</p>
-      </div>
-      <div class="flex items-center gap-2 flex-wrap">
-        <button type="button" class="btn-ghost btn-sm" data-action="test-ai">${ic('plug-zap', 'w-3.5 h-3.5')}Kiểm tra kết nối</button>
-        <span id="test-ai-result" class="text-xs"></span>
+        <div class="flex gap-2">
+          <select class="input font-mono !text-[13px] flex-1 min-w-0" name="model" id="model-select">${modelOptionsHtml(settings.model)}</select>
+          <button type="button" class="btn-ghost shrink-0" data-action="scan-models" title="Tải danh sách & thử lại các model">${ic('refresh-cw', 'w-4 h-4')}<span class="hidden sm:inline">Tìm lại</span></button>
+        </div>
+        <div id="model-status" class="text-xs mt-1.5 text-slate-500">${modelStatusHint()}</div>
+        <p class="text-[11px] text-slate-400 mt-1">✅ chạy được · ⏳ đang bận (vẫn dùng được, thử lại sau) · ⛔ không có hạn mức miễn phí · ❔ chưa thử. Nếu project của key chưa bật thanh toán (billing) thì mọi model ✅ đều miễn phí.</p>
       </div>
       <div class="border-t border-slate-100 pt-4">
         <div class="font-semibold text-sm text-slate-800 mb-2 flex items-center gap-1.5">${ic('database', 'w-4 h-4')}Dữ liệu trên máy này</div>
@@ -1625,32 +1625,189 @@ function openSettings() {
     </form>`,
     footer: `<button class="btn-ghost" data-action="close-modal">Đóng</button><button class="btn-primary" type="submit" form="settings-form">${ic('save', 'w-4 h-4')}Lưu cài đặt</button>`
   });
+  if (settings.apiKey && !modelCacheFor(settings.apiKey)) setTimeout(() => scanModels({ auto: true }), 200);
 }
 
 function submitSettings(form) {
   const fd = new FormData(form);
-  settings.apiKey = String(fd.get('apiKey') || '').trim();
-  settings.model = String(fd.get('model') || '').trim() || DEFAULT_MODEL;
+  const key = String(fd.get('apiKey') || '').trim();
+  const model = String(fd.get('model') || '').trim() || DEFAULT_MODEL;
+  const st = modelCacheFor(key)?.status?.[model];
+  if (key && st && st.code === 'nofree' && !confirm(`Model "${model}" không có hạn mức miễn phí với key này, gọi AI sẽ bị lỗi.\nVẫn lưu?`)) return;
+  if (modelScan) modelScan.cancel = true;
+  settings.apiKey = key;
+  settings.model = model;
   saveSettings();
   closeModal(true);
   render();
-  toast(settings.apiKey ? 'Đã lưu cài đặt AI' : 'Đã lưu (chưa có API key)');
+  toast(settings.apiKey ? `Đã lưu – dùng model ${model}` : 'Đã lưu (chưa có API key)');
 }
 
-async function testAi(btn) {
-  const form = $('#settings-form');
-  const key = form.apiKey.value.trim(), model = form.model.value.trim() || DEFAULT_MODEL;
-  const out = $('#test-ai-result');
-  if (!key) { out.innerHTML = '<span class="text-rose-600">Chưa nhập API key</span>'; return; }
-  btn.disabled = true;
-  out.innerHTML = '<span class="text-slate-500">Đang kiểm tra...</span>';
+/* ---------- Danh sách model theo API key ---------- */
+let modelScan = null;          // lượt quét đang chạy
+let keyInputTimer = null;
+const MODEL_EXCLUDE = /(embedding|tts|image|imagen|audio|live|robotics|computer-use|aqa|veo|learnlm|gemma|lyria|native|thinking-exp|banana)/i;
+const STATUS_ICON = { ok: '✅', busy: '⏳', nofree: '⛔', notfound: '⛔', error: '⚠️' };
+const STATUS_TEXT = { ok: 'chạy được', busy: 'đang bận, thử lại sau', nofree: 'không có hạn mức miễn phí', notfound: 'không dùng được', error: 'lỗi khi thử' };
+
+const keyTag = k => (k ? k.slice(0, 4) + '…' + k.slice(-6) : '');
+function modelCacheFor(key) {
+  const c = settings.modelCache;
+  return c && key && c.keyTag === keyTag(key) ? c : null;
+}
+function modelInfo(id) {
+  const fam = /flash-lite/.test(id) ? 1 : /flash/.test(id) ? 0 : /pro/.test(id) ? 2 : 3;
+  const v = parseFloat((id.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1]) || 0;
+  return { fam, latest: /-latest$/.test(id), v, preview: /(preview|exp)/.test(id) };
+}
+function sortModels(list) {
+  return [...list].sort((a, b) => {
+    const x = modelInfo(a.id), y = modelInfo(b.id);
+    return x.fam - y.fam || (y.latest - x.latest) || (y.v - x.v) || (x.preview - y.preview) || a.id.localeCompare(b.id);
+  });
+}
+
+async function listGeminiModels(apiKey) {
+  const out = [];
+  let page = '';
+  for (let i = 0; i < 5; i++) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models?pageSize=1000${page ? '&pageToken=' + encodeURIComponent(page) : ''}`;
+    let res;
+    try { res = await fetch(url, { headers: { 'x-goog-api-key': apiKey } }); }
+    catch { throw aiError('Không kết nối được Google Gemini (kiểm tra mạng)'); }
+    let p = null; try { p = await res.json(); } catch {}
+    if (!res.ok) {
+      const m = p?.error?.message || res.statusText;
+      if (res.status === 400 || res.status === 401 || res.status === 403) throw aiError('API key không hợp lệ hoặc chưa được bật Gemini API', true);
+      throw aiError(`Không tải được danh sách model (${res.status}): ${m}`);
+    }
+    for (const m of p.models || []) {
+      const id = String(m.name || '').replace(/^models\//, '');
+      if (!id.startsWith('gemini-') || MODEL_EXCLUDE.test(id)) continue;
+      if (!(m.supportedGenerationMethods || []).includes('generateContent')) continue;
+      out.push({ id, label: m.displayName || id });
+    }
+    if (!p.nextPageToken) break;
+    page = p.nextPageToken;
+  }
+  return sortModels(out);
+}
+
+async function testModel(apiKey, id) {
   try {
-    const r = await callGemini({ system: 'Trả lời ngắn gọn.', user: 'Trả về JSON {"ok": true, "message": "Xin chào"}', json: true, apiKey: key, model, retries: 0 });
-    out.innerHTML = `<span class="text-emerald-600 font-semibold">✓ Kết nối thành công với ${esc(model)}</span>`;
-    console.log(r);
+    await callGemini({ user: 'Trả lời đúng một từ: OK', json: false, apiKey, model: id, retries: 0, temperature: 0 });
+    return { code: 'ok' };
   } catch (e) {
-    out.innerHTML = `<span class="text-rose-600">✗ ${esc(e.message)}</span>`;
-  } finally { btn.disabled = false; }
+    if (e.code === 'key') throw e;
+    if (e.code === 'nofree') return { code: 'nofree', msg: e.detail };
+    if (e.status === 429 || e.status === 503) return { code: 'busy', msg: e.detail };
+    if (e.status === 404 || e.status === 400) return { code: 'notfound', msg: e.detail };
+    return { code: 'error', msg: e.message };
+  }
+}
+
+function modelOptionsHtml(selected) {
+  const key = $('#api-key-input')?.value.trim() ?? settings.apiKey;
+  const cache = modelCacheFor(key);
+  const sel = selected || DEFAULT_MODEL;
+  if (!cache || !cache.models?.length) {
+    return `<option value="${esc(sel)}" selected>${esc(sel)}</option>`;
+  }
+  const st = cache.status || {};
+  const groups = [
+    ['Chạy được với key này', m => ['ok', 'busy'].includes(st[m.id]?.code)],
+    ['Chưa thử', m => !st[m.id]],
+    ['Không dùng được với key này', m => st[m.id] && !['ok', 'busy'].includes(st[m.id].code)]
+  ];
+  let html = '';
+  if (!cache.models.some(m => m.id === sel)) html += `<option value="${esc(sel)}" selected>❔ ${esc(sel)} (đã lưu trước đây)</option>`;
+  for (const [label, fn] of groups) {
+    const items = cache.models.filter(fn);
+    if (!items.length) continue;
+    html += `<optgroup label="${label}">` + items.map(m => {
+      const s = st[m.id];
+      const icon = s ? STATUS_ICON[s.code] : '❔';
+      return `<option value="${esc(m.id)}" ${m.id === sel ? 'selected' : ''}>${icon} ${esc(m.id)}${s && s.code !== 'ok' ? ' – ' + STATUS_TEXT[s.code] : ''}</option>`;
+    }).join('') + `</optgroup>`;
+  }
+  return html;
+}
+
+function modelStatusHint() {
+  const key = $('#api-key-input')?.value.trim() ?? settings.apiKey;
+  if (!key) return 'Nhập API key – app sẽ tự tải danh sách model và thử model nào chạy được miễn phí.';
+  const cache = modelCacheFor(key);
+  if (!cache) return 'Bấm “Tìm lại” để tải danh sách model của key này.';
+  const ok = cache.models.filter(m => cache.status?.[m.id]?.code === 'ok').length;
+  const when = cache.at ? new Date(cache.at).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '';
+  return ok ? `<span class="text-emerald-700 font-medium">✓ ${ok} model chạy được</span> trên ${cache.models.length} model · kiểm tra lúc ${when}`
+    : `<span class="text-amber-700">Chưa có model nào chạy được trong lần thử gần nhất (${when}). Bấm “Tìm lại”.</span>`;
+}
+
+function refreshModelSelect(statusHtml) {
+  const sel = $('#model-select');
+  if (sel) { const cur = sel.value; sel.innerHTML = modelOptionsHtml(cur); }
+  const st = $('#model-status');
+  if (st) st.innerHTML = statusHtml ?? modelStatusHint();
+}
+
+async function scanModels({ auto = false } = {}) {
+  const input = $('#api-key-input');
+  if (!input) return;
+  const key = input.value.trim();
+  if (!key) { refreshModelSelect('<span class="text-rose-600">Chưa nhập API key</span>'); return; }
+  if (modelScan) modelScan.cancel = true;
+  const scan = modelScan = { cancel: false };
+  const btn = $('[data-action="scan-models"]'); if (btn) btn.disabled = true;
+  const say = html => { if (!scan.cancel) refreshModelSelect(`<span class="inline-flex items-center gap-1">${ic('loader-circle', 'w-3.5 h-3.5 animate-spin')}${html}</span>`), refreshIcons(); };
+  try {
+    say('Đang tải danh sách model của key...');
+    const models = await listGeminiModels(key);
+    if (scan.cancel) return;
+    if (!models.length) throw aiError('Key này không có model Gemini nào dùng được để tạo nội dung');
+    settings.modelCache = { keyTag: keyTag(key), models, status: {}, at: Date.now() };
+    // Thử các model Flash / Flash-Lite trước (thường có hạn mức miễn phí), sau đó vài bản Pro.
+    const fast = models.filter(m => modelInfo(m.id).fam <= 1).slice(0, 6);
+    const pro = models.filter(m => modelInfo(m.id).fam === 2).slice(0, 2);
+    const queue = [...fast, ...pro];
+    for (let i = 0; i < queue.length; i++) {
+      if (scan.cancel) return;
+      say(`Đang thử model ${i + 1}/${queue.length}: <b class="font-mono">${esc(queue[i].id)}</b>`);
+      settings.modelCache.status[queue[i].id] = await testModel(key, queue[i].id);
+      if (i < queue.length - 1) await sleep(1200);
+    }
+    if (scan.cancel) return;
+    settings.modelCache.at = Date.now();
+    // Tự chọn model tốt nhất nếu model đang chọn không chạy được
+    const sel = $('#model-select');
+    const cur = sel?.value;
+    const st = settings.modelCache.status;
+    const best = models.find(m => st[m.id]?.code === 'ok') || models.find(m => st[m.id]?.code === 'busy');
+    let picked = cur;
+    if (best && !['ok', 'busy'].includes(st[cur]?.code)) picked = best.id;
+    if (sel) { sel.innerHTML = modelOptionsHtml(picked); sel.value = picked; }
+    // Lưu danh sách + key ngay để lần sau mở là có (model chỉ đổi khi bấm Lưu)
+    saveSettings();
+    const ok = models.filter(m => st[m.id]?.code === 'ok').length;
+    refreshModelSelect(ok
+      ? `<span class="text-emerald-700 font-medium">✓ Tìm thấy ${ok} model chạy được.</span> ${picked !== cur ? `Đã chọn <b class="font-mono">${esc(picked)}</b> –` : ''} bấm <b>Lưu cài đặt</b> để dùng.`
+      : `<span class="text-amber-700">Chưa thử được model nào thành công. Key mới tạo có thể cần vài phút để kích hoạt, hoặc đang bị giới hạn tốc độ – đợi 1 phút rồi bấm “Tìm lại”.</span>`);
+    if (!auto) toast(ok ? `Có ${ok} model dùng được` : 'Chưa tìm thấy model chạy được', ok ? 'success' : 'error');
+  } catch (e) {
+    if (!scan.cancel) refreshModelSelect(`<span class="text-rose-600">✗ ${esc(e.message)}</span>`);
+  } finally {
+    if (modelScan === scan) modelScan = null;
+    if (btn && btn.isConnected) btn.disabled = false;
+    refreshIcons();
+  }
+}
+
+function onKeyInput() {
+  clearTimeout(keyInputTimer);
+  const key = $('#api-key-input')?.value.trim() || '';
+  if (key.length < 30) { refreshModelSelect(); return; }
+  if (modelCacheFor(key)) { refreshModelSelect(); return; }
+  keyInputTimer = setTimeout(() => scanModels({ auto: true }), 700);
 }
 
 /* =========================================================
@@ -1802,21 +1959,26 @@ async function callGemini({ system, user, json = true, schema = null, temperatur
     } catch (e) {
       throw aiError('Không kết nối được Google Gemini (kiểm tra mạng)');
     }
-    if ((res.status === 429 || res.status === 503 || res.status === 500) && attempt < retries) {
+    let payload = null;
+    try { payload = await res.json(); } catch {}
+    const m = payload?.error?.message || res.statusText || 'Lỗi không xác định';
+    // Hạn mức miễn phí = 0 với model này: thử lại cũng vô ích
+    const noFree = res.status === 429 && /limit:\s*0\b|free[_ ]tier.*limit:\s*0/i.test(m);
+    if ((res.status === 429 || res.status === 503 || res.status === 500) && !noFree && attempt < retries) {
       const wait = (attempt + 1) * 10000;
       onRetry && onRetry(wait, res.status);
       await sleep(wait);
       continue;
     }
-    let payload = null;
-    try { payload = await res.json(); } catch {}
     if (!res.ok) {
-      const m = payload?.error?.message || res.statusText || 'Lỗi không xác định';
-      if (res.status === 400 && /api key/i.test(m)) throw aiError('API key không hợp lệ – kiểm tra lại trong Cài đặt AI', true);
-      if (res.status === 401 || res.status === 403) throw aiError('API key không có quyền truy cập Gemini (403)', true);
-      if (res.status === 404) throw aiError(`Không tìm thấy model "${model}" – đổi model trong Cài đặt AI`, true);
-      if (res.status === 429) throw aiError('Vượt giới hạn tốc độ/hạn mức miễn phí của Gemini – đợi 1 phút rồi chạy lại file lỗi');
-      throw aiError(`Gemini lỗi ${res.status}: ${m}`);
+      const fail = (msg, fatal, code) => { const e = aiError(msg, fatal); e.status = res.status; e.detail = m; e.code = code || ''; return e; };
+      if ((res.status === 400 && /api key/i.test(m)) || res.status === 401) throw fail('API key không hợp lệ – kiểm tra lại trong Cài đặt AI', true, 'key');
+      if (res.status === 403) throw fail('API key không có quyền dùng Gemini API (403) – kiểm tra key trong Google AI Studio', true, 'key');
+      if (res.status === 404) throw fail(`Model "${model}" không còn dùng được – vào Cài đặt AI bấm “Tìm lại” để chọn model khác`, true, 'model');
+      if (noFree) throw fail(`Model "${model}" không có hạn mức miễn phí với key này – vào Cài đặt AI chọn model có dấu ✅`, true, 'nofree');
+      if (res.status === 429) throw fail('Vượt giới hạn tốc độ của gói miễn phí Gemini – đợi 1 phút rồi chạy lại');
+      if (res.status === 400 && /model/i.test(m)) throw fail(`Model "${model}" không hỗ trợ yêu cầu này – vào Cài đặt AI chọn model khác`, true, 'model');
+      throw fail(`Gemini lỗi ${res.status}: ${m}`);
     }
     const cand = payload?.candidates?.[0];
     const text = (cand?.content?.parts || []).map(p => p.text || '').join('');
@@ -2173,7 +2335,7 @@ const ACTIONS = {
   'close-modal': () => closeModal(),
   'modal-backdrop': () => { /* tránh mất dữ liệu đang nhập: không đóng khi chạm nền */ },
   'toggle-key': () => { const i = $('#api-key-input'); if (i) i.type = i.type === 'password' ? 'text' : 'password'; },
-  'test-ai': el => testAi(el),
+  'scan-models': () => scanModels(),
   'goto-stage': el => { UI.pipe.status = el.dataset.stage; UI.pipe.jobId = ''; UI.pipe.q = ''; setTab('pipeline'); },
   'goto-job-candidates': el => { UI.pipe.jobId = el.dataset.id; UI.pipe.status = ''; UI.pipe.q = ''; setTab('pipeline'); },
   // Job
@@ -2241,7 +2403,8 @@ const CHANGES = {
 
 const INPUTS = {
   'job-search': el => { UI.jobFilter.q = el.value; $('#jobs-list').innerHTML = jobsListHtml(); refreshIcons(); },
-  'pipe-search': el => { UI.pipe.q = el.value; $('#pipe-list').innerHTML = pipeListHtml(); refreshIcons(); }
+  'pipe-search': el => { UI.pipe.q = el.value; $('#pipe-list').innerHTML = pipeListHtml(); refreshIcons(); },
+  'api-key': () => onKeyInput()
 };
 
 document.addEventListener('click', e => {
