@@ -14,7 +14,9 @@ Web app chạy hoàn toàn trên trình duyệt cho CTV tuyển dụng (headhunt
 
 ## Chuyển dữ liệu giữa các máy
 
-Mỗi máy giữ dữ liệu riêng. Bấm **Backup** trên máy cũ (iPhone sẽ mở bảng Chia sẻ → Lưu vào Tệp / gửi Zalo), rồi **Restore** file đó trên máy mới.
+**Tự động (khuyên dùng):** bấm biểu tượng đám mây **Đồng bộ** → làm theo hướng dẫn tạo Client ID Google một lần → đăng nhập cùng một Gmail trên mọi máy. Dữ liệu nằm trong vùng ẩn riêng của HH Desk trên Google Drive của bạn; API key Gemini không được đồng bộ. Phiên đăng nhập Google kéo dài 1 giờ, hết giờ bấm đám mây để đăng nhập lại.
+
+**Thủ công:** bấm **Backup** trên máy cũ (iPhone sẽ mở bảng Chia sẻ → Lưu vào Tệp / gửi Zalo), rồi **Restore** file đó trên máy mới.
 
 ## Cập nhật app
 

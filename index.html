@@ -43,6 +43,7 @@
     .btn-danger { @apply btn bg-rose-50 text-rose-700 hover:bg-rose-100; }
     .btn-success { @apply btn bg-emerald-600 text-white hover:bg-emerald-700; }
     .btn-sm { @apply px-2.5 py-1.5 text-xs rounded-lg; }
+    .stat-in { @apply w-full min-w-0 text-center text-sm font-semibold text-slate-800 rounded-md border border-transparent bg-transparent py-1 outline-none hover:border-slate-200 focus:border-indigo-400 focus:bg-white placeholder:text-slate-300 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none; }
     .icon-btn { @apply inline-flex items-center justify-center w-9 h-9 rounded-xl text-slate-600 hover:bg-slate-100 active:scale-95 transition shrink-0; }
     .icon-btn-sm { @apply inline-flex items-center justify-center w-8 h-8 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 active:scale-95 transition shrink-0; }
     .input { @apply w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[15px] sm:text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition; }
@@ -153,7 +154,8 @@ const UI = {
   jobFilter: { q: '', status: '' },
   pipe: { q: '', jobId: '', status: '', view: 'kanban' },
   commFilter: '',
-  social: { q: '', channel: '', group: 'place', view: 'job', jobId: '' }
+  social: { q: '', channel: '', group: 'place', view: 'job', jobId: '' },
+  tpl: { q: '', group: '', open: null }
 };
 let aiState = null;
 
@@ -260,9 +262,10 @@ async function copyText(text, msg = 'Đã copy!') {
 /* =========================================================
    LƯU TRỮ
    ========================================================= */
-function save(showError = true) {
+function save(showError = true, noSync = false) {
   try {
     localStorage.setItem(LS_DATA, JSON.stringify(data));
+    if (!noSync) scheduleSync();
     return true;
   } catch (e) {
     console.error(e);
@@ -308,6 +311,7 @@ function load() {
     if (u.pipeView === 'list' || u.pipeView === 'kanban') UI.pipe.view = u.pipeView;
     if (u.socialView === 'job' || u.socialView === 'post') UI.social.view = u.socialView;
   } catch {}
+  loadBatch();
 }
 
 /* ---------- Truy vấn ---------- */
@@ -536,6 +540,7 @@ function renderToolbar() {
       ${ic('sparkles', 'w-5 h-5 text-fuchsia-600')}<span class="hidden md:inline text-sm font-medium">Cài đặt AI</span>
       ${noKey ? '<span class="absolute top-1.5 right-1.5 md:static w-2 h-2 rounded-full bg-rose-500"></span>' : ''}
     </button>
+    ${syncButtonHtml()}
     <button class="icon-btn md:w-auto md:px-3 md:gap-1.5" data-action="backup" title="Backup (Xuất JSON)">
       ${ic('download', 'w-5 h-5')}<span class="hidden md:inline text-sm font-medium">Backup</span>
     </button>
@@ -616,7 +621,7 @@ function setTab(key) {
 
 function pageHeader(title, sub, actions = '') {
   return `<div class="flex flex-wrap items-end gap-3 mb-4">
-    <div class="min-w-0 flex-1">
+    <div class="min-w-[14rem] flex-1">
       <h1 class="text-xl sm:text-2xl font-bold text-slate-900">${title}</h1>
       ${sub ? `<p class="text-sm text-slate-500 mt-0.5">${sub}</p>` : ''}
     </div>
@@ -883,6 +888,7 @@ function jobCard(j) {
     <div class="mt-3 rounded-xl bg-slate-50 border border-slate-100 p-3 flex-1">
       <div class="flex items-center gap-2 mb-1.5">
         <span class="text-xs font-semibold text-slate-600 flex-1 flex items-center gap-1">${ic('megaphone', 'w-3.5 h-3.5')}Bài đăng tuyển</span>
+        ${j.postText && canShare() ? `<button class="btn-ghost btn-sm" data-action="share-job-post" data-id="${j.id}">${ic('share', 'w-3.5 h-3.5')}Chia sẻ</button>` : ''}
         ${j.postText ? `<button class="btn-primary btn-sm" data-action="copy-post" data-id="${j.id}">${ic('copy', 'w-3.5 h-3.5')}Copy bài đăng</button>` : ''}
       </div>
       ${j.postText ? `<div class="text-[13px] text-slate-700 whitespace-pre-line line-clamp-4">${esc(j.postText)}</div>`
@@ -1412,7 +1418,7 @@ function postRating(p) {
 function socialGroups(by) {
   const map = new Map();
   for (const p of data.posts) {
-    const k = by === 'place' ? (p.place || '(chưa ghi nơi đăng)') : by === 'channel' ? (SOCIAL_CHANNELS[p.channel] || 'Khác') : (getJob(p.jobId)?.title || '(không gắn job)');
+    const k = by === 'place' ? (p.place || '(chưa ghi nơi đăng)') : by === 'channel' ? (SOCIAL_CHANNELS[p.channel] || 'Khác') : by === 'variant' ? (p.variantLabel ? p.variantLabel.replace(/^[A-Z]\. /, '') : 'Bài gốc') : (getJob(p.jobId)?.title || '(không gắn job)');
     const g = map.get(k) || { key: k, posts: 0, cvs: 0, inbox: 0, comments: 0, score: 0 };
     g.posts++; g.cvs += postCvs(p); g.inbox += Number(p.stats?.inbox) || 0; g.comments += Number(p.stats?.comments) || 0; g.score += postScore(p);
     map.set(k, g);
@@ -1440,7 +1446,9 @@ function renderSocial() {
   return `
   ${pageHeader('Quản lý Social', `${data.posts.length} bài đã ghi · ${recent.length} bài trong 30 ngày`,
     `<button class="btn-ai" data-action="ai-social-review">${ic('sparkles', 'w-4 h-4')}AI đánh giá hiệu suất</button>
-     <button class="btn-primary" data-action="add-post">${ic('plus', 'w-4 h-4')}Ghi bài đăng</button>`)}
+     <button class="btn-ghost" data-action="add-post">${ic('plus', 'w-4 h-4')}Ghi 1 bài</button>
+     <button class="btn-primary" data-action="batch-open">${ic('send', 'w-4 h-4')}Đăng nhiều nhóm</button>`)}
+  ${socialBanners()}
   <div class="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4">
     ${[['Bài đăng (30 ngày)', recent.length, 'megaphone'], ['Bình luận', sum('comments'), 'message-circle'], ['Inbox / Zalo', sum('inbox'), 'mail'], ['CV nhận', cvs, 'file-user'], ['CV / bài', recent.length ? (cvs / recent.length).toFixed(1) : '0', 'trending-up']]
       .map(([l, v, i], n) => `<div class="card p-3 min-w-0 ${n === 4 ? 'col-span-2 md:col-span-1' : ''}"><div class="flex items-center gap-1.5 text-xs text-slate-500">${ic(i, 'w-3.5 h-3.5')}${l}</div><div class="text-2xl font-bold text-slate-900 mt-1">${v}</div></div>`).join('')}
@@ -1450,7 +1458,7 @@ function renderSocial() {
       <div class="flex items-center gap-2 mb-3">
         <h2 class="font-semibold text-slate-900 flex-1">Hiệu quả theo</h2>
         <select class="input-sm !text-xs !w-auto" data-change="social-group">
-          ${[['place', 'Nhóm / trang'], ['channel', 'Kênh'], ['job', 'Job']].map(([k, l]) => `<option value="${k}" ${f.group === k ? 'selected' : ''}>${l}</option>`).join('')}
+          ${[['place', 'Nhóm / trang'], ['channel', 'Kênh'], ['job', 'Job'], ['variant', 'Kiểu bài (phiên bản)']].map(([k, l]) => `<option value="${k}" ${f.group === k ? 'selected' : ''}>${l}</option>`).join('')}
         </select>
       </div>
       ${groups.length ? `<div class="space-y-2">${groups.slice(0, 8).map((g, i) => `
@@ -1469,7 +1477,7 @@ function renderSocial() {
         <div class="flex items-center gap-2 rounded-xl border border-slate-100 p-2 min-w-0">
           <div class="min-w-0 flex-1"><div class="text-sm font-medium text-slate-800 truncate">${esc(j.title)}</div>
             <div class="text-xs ${days === null ? 'text-rose-600' : 'text-amber-600'}">${days === null ? 'Chưa đăng lần nào' : `Đăng lần cuối ${days} ngày trước`}${j.postText ? '' : ' · chưa có bài viết'}</div></div>
-          <button class="btn-soft btn-sm shrink-0" data-action="add-post" data-job="${j.id}">${ic('send', 'w-3.5 h-3.5')}Đăng</button>
+          <button class="btn-soft btn-sm shrink-0" data-action="batch-open" data-job="${j.id}">${ic('send', 'w-3.5 h-3.5')}Đăng</button>
         </div>`).join('')}</div>`
       : `<p class="text-sm text-emerald-700">✓ Mọi job đang tuyển đều đã được đăng gần đây.</p>`}
     </section>
@@ -1486,6 +1494,25 @@ function renderSocial() {
       ${Object.entries(SOCIAL_CHANNELS).map(([k, l]) => `<option value="${k}" ${f.channel === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
   </div>
   <div id="posts-list">${postsListHtml()}</div>`;
+}
+
+function socialBanners() {
+  const out = [];
+  if (batch && batch.step === 'run' && batchLeft()) {
+    out.push(`<div class="rounded-2xl border border-indigo-200 bg-indigo-50 px-3 py-2.5 mb-3 flex flex-wrap items-center gap-2">
+      <span class="text-indigo-600">${ic('send', 'w-5 h-5')}</span>
+      <div class="min-w-0 flex-1 text-sm"><b>Đang đăng dở:</b> ${esc(getJob(batch.jobId)?.title || '')} – còn ${batchLeft()}/${batch.items.length} nhóm</div>
+      <button class="btn-primary btn-sm" data-action="batch-open" data-job="${batch.jobId}">Tiếp tục</button>
+      <button class="btn-ghost btn-sm" data-action="batch-cancel">Bỏ</button></div>`);
+  }
+  const need = postsNeedStats();
+  if (need.length) {
+    out.push(`<div class="rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2.5 mb-3 flex flex-wrap items-center gap-2">
+      <span class="text-amber-600">${ic('chart-column', 'w-5 h-5')}</span>
+      <div class="min-w-0 flex-1 text-sm"><b id="stats-pending-count">${need.length}</b> bài đăng 1–7 ngày trước chưa có số liệu</div>
+      <button class="btn-primary btn-sm" data-action="quick-stats">Nhập nhanh</button></div>`);
+  }
+  return out.join('');
 }
 
 function filteredPosts() {
@@ -1573,7 +1600,7 @@ function jobBoard({ jobId, list, j }, places) {
   const used = new Set(list.map(p => p.place).filter(Boolean));
   const suggest = jobId ? places.filter(g => !used.has(g.place) && g.avg > 0).slice(0, 3) : [];
   const cell = (v, cls = '') => `<div class="text-center text-sm font-semibold ${v ? 'text-slate-800' : 'text-slate-300'} ${cls}">${v}</div>`;
-  return `<section class="card p-3 sm:p-4 min-w-0">
+  return `<section class="card p-3 sm:p-4 min-w-0" data-board="${esc(jobId)}">
     <div class="flex items-start gap-2 min-w-0">
       <div class="min-w-0 flex-1">
         <div class="font-semibold text-slate-900 truncate">${esc(j?.title || '(không gắn job)')}</div>
@@ -1586,7 +1613,9 @@ function jobBoard({ jobId, list, j }, places) {
           ${pending ? `<span class="text-rose-600 font-medium">${pending} comment chưa xử lý</span>` : ''}
         </div>
       </div>
-      ${jobId ? `<button class="btn-primary btn-sm shrink-0" data-action="add-post" data-job="${jobId}">${ic('plus', 'w-3.5 h-3.5')}Đăng thêm</button>` : ''}
+      ${jobId ? `<div class="flex flex-col sm:flex-row gap-1.5 shrink-0">
+        <button class="btn-primary btn-sm" data-action="batch-open" data-job="${jobId}">${ic('send', 'w-3.5 h-3.5')}Đăng nhiều nhóm</button>
+        <button class="btn-ghost btn-sm" data-action="add-post" data-job="${jobId}">${ic('plus', 'w-3.5 h-3.5')}Ghi 1 bài</button></div>` : ''}
     </div>
     ${list.length ? `
     <div class="mt-3 rounded-xl border border-slate-100 overflow-hidden">
@@ -1599,19 +1628,21 @@ function jobBoard({ jobId, list, j }, places) {
           <div class="col-span-5 sm:col-span-1 min-w-0 flex items-center gap-2">
             <div class="min-w-0 flex-1">
               <div class="text-sm font-medium text-slate-800 truncate">${p.id === best ? '🏆 ' : ''}${esc(p.place || SOCIAL_CHANNELS[p.channel] || 'Khác')}</div>
-              <div class="text-[11px] text-slate-500 truncate">${esc(SOCIAL_CHANNELS[p.channel] || 'Khác')} · ${fmtDate(p.postedAt)} · <span class="badge ${rc} !py-0 !text-[10px]">${rl}</span></div>
+              <div class="text-[11px] text-slate-500 truncate">${esc(SOCIAL_CHANNELS[p.channel] || 'Khác')} · ${fmtDate(p.postedAt)}${p.variantLabel ? ' · ' + esc(p.variantLabel.split('.')[0]) : ''}${p.url ? '' : ' · <span class="text-amber-600">chưa có link</span>'} · <span class="badge ${rc} !py-0 !text-[10px]">${rl}</span></div>
             </div>
             <div class="flex sm:hidden gap-1 shrink-0">${postRowActions(p)}</div>
           </div>
-          ${STAT_FIELDS.map(([k, l]) => `<div class="min-w-0"><div class="sm:hidden text-center text-[10px] text-slate-400 truncate">${l}</div>${cell(k === 'cvs' ? postCvs(p) : Number(p.stats?.[k]) || 0, k === 'cvs' ? '!text-emerald-700' : '')}</div>`).join('')}
+          ${STAT_FIELDS.map(([k, l]) => `<label class="min-w-0 block"><span class="sm:hidden block text-center text-[10px] text-slate-400 truncate">${l}</span>${statInput(p, k)}</label>`).join('')}
           <div class="hidden sm:flex justify-end gap-1">${postRowActions(p)}</div>
         </div>`;
       }).join('')}
       ${rows.length > 1 ? `<div class="grid grid-cols-5 sm:grid-cols-[minmax(0,1fr)_repeat(5,3.25rem)_6.5rem] gap-1 px-3 py-2 border-t border-slate-200 bg-slate-50 items-center">
         <div class="col-span-5 sm:col-span-1 text-xs font-semibold text-slate-600">Tổng ${rows.length} bài</div>
-        ${STAT_FIELDS.map(([k]) => cell(tot(k), k === 'cvs' ? '!text-emerald-700' : '')).join('')}<div class="hidden sm:block"></div>
+        ${STAT_FIELDS.map(([k]) => cell(tot(k), k === 'cvs' ? '!text-emerald-700' : '').replace('<div ', `<div data-total="${k}" `)).join('')}<div class="hidden sm:block"></div>
       </div>` : ''}
-    </div>` : ''}
+    </div>
+    ${variantStatsHtml(list)}
+    <p class="text-[10px] text-slate-400 mt-1">Bấm vào số để sửa – tự lưu.</p>` : ''}
     ${suggest.length ? `<div class="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
       <span class="text-slate-500">${ic('lightbulb', 'w-3.5 h-3.5 inline -mt-0.5')} Chưa đăng job này ở nhóm hiệu quả:</span>
       ${suggest.map(g => `<button class="badge bg-indigo-50 text-indigo-700 hover:bg-indigo-100" data-action="add-post" data-job="${jobId}" data-place="${esc(g.place)}">+ ${esc(g.place)}</button>`).join('')}
@@ -1621,7 +1652,7 @@ function jobBoard({ jobId, list, j }, places) {
 
 function postRowActions(p) {
   const pend = (p.leads || []).filter(l => !l.done && (l.kind === 'candidate' || l.kind === 'question')).length;
-  return `<button class="icon-btn-sm relative" data-action="edit-post" data-id="${p.id}" title="Cập nhật số liệu">${ic('chart-column', 'w-4 h-4')}</button>
+  return `<button class="icon-btn-sm relative" data-action="edit-post" data-id="${p.id}" title="Sửa bài / dán link / ghi chú">${ic('pencil', 'w-4 h-4')}</button>
     <button class="icon-btn-sm relative" data-action="open-comments" data-id="${p.id}" title="Lọc comment">${ic('filter', 'w-4 h-4')}${pend ? `<span class="absolute -top-1 -right-1 min-w-[1rem] h-4 px-1 rounded-full bg-rose-500 text-white text-[10px] leading-4 text-center">${pend}</span>` : ''}</button>
     ${p.url ? `<a class="icon-btn-sm" href="${esc(p.url)}" target="_blank" rel="noopener" title="Mở bài">${ic('external-link', 'w-4 h-4')}</a>` : ''}`;
 }
@@ -1654,6 +1685,7 @@ function openPostForm(id, jobId, place) {
       </div>
       <div>
         <div class="flex items-center gap-2 mb-1"><label class="label !mb-0 flex-1">Nội dung bài</label>
+          ${canShare() ? `<button type="button" class="btn-ghost btn-sm" data-action="share-post-form">${ic('share', 'w-3.5 h-3.5')}Chia sẻ</button>` : ''}
           <button type="button" class="btn-primary btn-sm" data-action="copy-open-place">${ic('send', 'w-3.5 h-3.5')}Copy & mở nhóm</button></div>
         <textarea class="input text-[13px]" name="text" rows="5" placeholder="Nội dung đã đăng (tự lấy từ bài đăng của job)">${esc(v.text)}</textarea>
       </div>
@@ -1696,6 +1728,335 @@ function deletePost(id) {
   data.posts = data.posts.filter(x => x.id !== id);
   data.candidates.forEach(c => { if (c.sourcePostId === id) delete c.sourcePostId; });
   save(); render(); toast('Đã xóa bài đăng');
+}
+
+/* ---------- Số liệu: sửa ngay trong bảng ---------- */
+function statInput(p, k) {
+  const v = k === 'cvs' ? postCvs(p) : Number(p.stats?.[k]) || 0;
+  return `<input class="stat-in ${k === 'cvs' ? '!text-emerald-700' : ''}" type="number" min="0" inputmode="numeric" data-change="post-stat" data-id="${p.id}" data-k="${k}" value="${v || ''}" placeholder="0" aria-label="${esc(STAT_FIELDS.find(f => f[0] === k)?.[1] || k)}">`;
+}
+function setPostStat(el) {
+  const p = getPost(el.dataset.id); if (!p) return;
+  const n = numOrNull(el.value);
+  p.stats = p.stats || {};
+  if (n === null) delete p.stats[el.dataset.k]; else p.stats[el.dataset.k] = Math.max(0, n);
+  p.updatedAt = new Date().toISOString();
+  save();
+  // Cập nhật dòng Tổng của thẻ job mà không vẽ lại (giữ con trỏ ở ô kế tiếp)
+  const board = el.closest('[data-board]');
+  if (board) {
+    const list = filteredPosts().filter(x => (x.jobId || '') === board.dataset.board);
+    for (const [k] of STAT_FIELDS) {
+      const c = board.querySelector(`[data-total="${k}"]`);
+      if (c) c.textContent = list.reduce((s, x) => s + (k === 'cvs' ? postCvs(x) : Number(x.stats?.[k]) || 0), 0);
+    }
+  }
+  const pend = $('#stats-pending-count'); if (pend) pend.textContent = postsNeedStats().length;
+}
+const hasStats = p => Object.values(p.stats || {}).some(v => Number(v) > 0);
+function postsNeedStats() {
+  const t = todayStr();
+  return data.posts.filter(p => { const d = diffDays(p.postedAt, t); return d >= 1 && d <= 7 && !hasStats(p); })
+    .sort((a, b) => (a.postedAt || '').localeCompare(b.postedAt || ''));
+}
+function openQuickStats() {
+  const list = postsNeedStats();
+  if (!list.length) { toast('Không còn bài nào cần cập nhật số liệu', 'info'); return; }
+  openModal({
+    title: `Nhập nhanh số liệu · ${list.length} bài`,
+    size: 'sm:max-w-3xl',
+    body: `<p class="text-xs text-slate-500 mb-3">Bài đăng 1–7 ngày trước chưa có số liệu. Mở bài, đếm rồi gõ thẳng vào ô – tự lưu khi chuyển ô.</p>
+      <div class="space-y-2">${list.map(p => `
+        <div class="rounded-xl border border-slate-200 p-2.5">
+          <div class="flex items-center gap-2 min-w-0 mb-1.5">
+            <div class="min-w-0 flex-1"><div class="text-sm font-medium text-slate-800 truncate">${esc(getJob(p.jobId)?.title || '(không gắn job)')}</div>
+              <div class="text-[11px] text-slate-500 truncate">${esc(p.place || SOCIAL_CHANNELS[p.channel] || '')} · ${fmtDate(p.postedAt)}${p.variantLabel ? ' · ' + esc(p.variantLabel) : ''}</div></div>
+            ${p.url ? `<a class="btn-ghost btn-sm shrink-0" href="${esc(p.url)}" target="_blank" rel="noopener">${ic('external-link', 'w-3.5 h-3.5')}Mở bài</a>` : '<span class="text-[11px] text-slate-400 shrink-0">chưa có link</span>'}
+          </div>
+          <div class="grid grid-cols-5 gap-1">${STAT_FIELDS.map(([k, l]) => `<label class="min-w-0"><span class="block text-center text-[10px] text-slate-400 truncate">${l}</span>${statInput(p, k)}</label>`).join('')}</div>
+        </div>`).join('')}</div>`,
+    footer: `<button class="btn-primary" data-action="close-quick-stats">${ic('check', 'w-4 h-4')}Xong</button>`
+  });
+}
+
+/* ---------- Chia sẻ nhanh trên điện thoại ---------- */
+const canShare = () => !!navigator.share && isTouchDevice();
+function shareText(text) {
+  if (!text) { toast('Chưa có nội dung bài', 'error'); return; }
+  // Copy song song: app Facebook không nhận chữ chia sẻ sang, khi đó chỉ cần dán
+  try { navigator.clipboard?.writeText(text).catch(() => {}); } catch {}
+  navigator.share({ text }).then(() => {}, e => { if (e?.name !== 'AbortError') copyText(text, 'Không mở được Chia sẻ – đã copy bài'); });
+}
+
+/* ---------- Phiên bản bài đăng ---------- */
+function variantsOf(j) {
+  if (!j) return [];
+  return [{ id: 'base', label: 'Bài gốc', text: j.postText || '' }, ...(Array.isArray(j.variants) ? j.variants : [])].filter(v => v.text.trim());
+}
+const VARIANTS_SCHEMA = {
+  type: 'OBJECT',
+  properties: { variants: { type: 'ARRAY', items: { type: 'OBJECT', properties: { label: { type: 'STRING' }, text: { type: 'STRING' } }, required: ['label', 'text'] } } },
+  required: ['variants']
+};
+async function aiVariants(btn) {
+  const j = getJob(batch?.jobId); if (!j) return;
+  if (!settings.apiKey) { toast('Cần nhập Gemini API Key trước (Cài đặt AI)', 'error'); return; }
+  const base = (j.postText || '').trim();
+  const info = `Vị trí: ${j.title || ''}\nCông ty: ${j.company || '(giấu tên)'}\nMức lương: ${j.salary || 'Thỏa thuận'}\nĐịa điểm: ${j.location || ''}` +
+    (j.highlights ? `\nĐiểm nhấn: ${j.highlights}` : '') + (j.jdText ? `\n\nJD gốc:\n${j.jdText}` : '');
+  if (!base && !j.jdText) { toast('Job chưa có bài đăng hay JD để AI dựa vào', 'error'); return; }
+  const n = Number($('#batch-vcount')?.value) || 3;
+  const old = (j.variants || []).length;
+  if (old && !confirm(`Thay ${old} phiên bản hiện có bằng ${n} phiên bản mới?`)) return;
+  const ch = batch.items?.[0]?.channel || data.profile.channel || 'facebook';
+  const user = `${postStyleBlock(CHANNELS[ch] ? ch : 'facebook')}\n\n${base ? `BÀI GỐC:\n${base}` : `THÔNG TIN JOB:\n${info}`}\n\n` +
+    `Hãy viết ${n} phiên bản KHÁC NHAU của bài đăng tuyển dụng này để đăng vào nhiều nhóm mà không bị Facebook coi là nội dung trùng lặp.\n` +
+    `- Giữ nguyên mọi thông tin thật (vị trí, lương, địa điểm, yêu cầu, cách liên hệ); không bịa thêm.\n` +
+    `- Mỗi phiên bản khác rõ rệt: câu mở bài, thứ tự ý, cách trình bày (gạch đầu dòng / đoạn văn / hỏi đáp / kể chuyện), mức dùng emoji.\n` +
+    `- label: tên rất ngắn mô tả kiểu bài, VD "Mở bằng câu hỏi", "Nhấn mạnh lương", "Ngắn gọn".`;
+  const html = btn.innerHTML; btn.disabled = true;
+  btn.innerHTML = `${ic('loader-circle', 'w-3.5 h-3.5 animate-spin')}AI đang viết...`; refreshIcons();
+  try {
+    const r = await callGemini({ system: POST_SYSTEM, user, json: true, schema: VARIANTS_SCHEMA, temperature: 0.95 });
+    const vs = (r?.variants || []).filter(v => v && String(v.text || '').trim()).slice(0, 6);
+    if (!vs.length) throw new Error('AI không trả về phiên bản nào, thử lại');
+    j.variants = vs.map((v, i) => ({ id: uid(), label: `${String.fromCharCode(65 + i)}. ${String(v.label || 'Phiên bản').trim().slice(0, 40)}`, text: String(v.text).trim() }));
+    j.updatedAt = new Date().toISOString();
+    save(); batch.mode = 'variants'; saveBatch(); renderBatch();
+    toast(`Đã tạo ${j.variants.length} phiên bản – kiểm tra lại trước khi đăng`);
+  } catch (e) { toast(e.message || 'Lỗi gọi AI', 'error'); }
+  finally { if (btn.isConnected) { btn.disabled = false; btn.innerHTML = html; refreshIcons(); } }
+}
+function variantStatsHtml(list) {
+  const m = new Map();
+  for (const p of list) {
+    const k = p.variantLabel || 'Bài gốc';
+    const g = m.get(k) || { k, n: 0, cvs: 0, score: 0 };
+    g.n++; g.cvs += postCvs(p); g.score += postScore(p); m.set(k, g);
+  }
+  if (m.size < 2) return '';
+  const gs = [...m.values()].map(g => ({ ...g, avg: g.score / g.n })).sort((a, b) => b.avg - a.avg);
+  return `<div class="mt-2 text-xs text-slate-600 flex flex-wrap gap-1.5 items-center"><span class="text-slate-500">${ic('shuffle', 'w-3.5 h-3.5 inline -mt-0.5')} Theo phiên bản:</span>
+    ${gs.map((g, i) => `<span class="badge ${i === 0 && g.avg > 0 ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'}">${i === 0 && g.avg > 0 ? '🏆 ' : ''}${esc(g.k)} · ${g.n} bài · ${g.cvs} CV · ${Math.round(g.avg)}đ/bài</span>`).join('')}</div>`;
+}
+
+/* ---------- Đăng 1 job vào nhiều nhóm một lượt ---------- */
+const LS_BATCH = 'hhdesk.batch.v1';
+let batch = null;
+function loadBatch() {
+  try { batch = JSON.parse(localStorage.getItem(LS_BATCH) || 'null'); } catch { batch = null; }
+  if (batch && !getJob(batch.jobId)) batch = null;
+}
+function saveBatch() { try { batch ? localStorage.setItem(LS_BATCH, JSON.stringify(batch)) : localStorage.removeItem(LS_BATCH); } catch {} }
+const batchLeft = () => (batch?.items || []).filter(x => x.status === 'todo').length;
+
+function openBatch(jobId) {
+  if (batch && batch.step === 'run' && batchLeft() && (!jobId || jobId === batch.jobId)) { renderBatch(); return; }
+  if (batch && batch.step === 'run' && batchLeft() && jobId !== batch.jobId) {
+    if (!confirm(`Bạn đang đăng dở “${getJob(batch.jobId)?.title}” (còn ${batchLeft()} nhóm). Bỏ lượt đó để bắt đầu job mới?`)) { renderBatch(); return; }
+  }
+  const j = getJob(jobId) || data.jobs.find(x => x.status === 'Đang tuyển') || data.jobs[0];
+  if (!j) { toast('Chưa có job nào', 'error'); return; }
+  batch = { jobId: j.id, step: 'pick', mode: (j.variants || []).length ? 'variants' : 'same', sel: null, extra: [], items: [], i: 0 };
+  saveBatch(); renderBatch();
+}
+
+function batchPlaces() {
+  // Tất cả nhóm đã từng đăng + nhóm vừa thêm, kèm lần đăng job này gần nhất
+  const t = todayStr();
+  const stats = placeStats();
+  const all = [...batch.extra.map(e => ({ ...e, n: 0, avg: 0, isNew: true })), ...stats.filter(g => !batch.extra.some(e => e.place === g.place))];
+  return all.map(g => {
+    const last = data.posts.filter(p => p.jobId === batch.jobId && p.place === g.place).map(p => p.postedAt).sort().pop();
+    return { ...g, lastDays: last ? diffDays(last, t) : null };
+  });
+}
+
+function batchModal(key, { title, body, footer, size }) {
+  const mb = $('#modal-body'), cur = mb && mb.querySelector(':scope > [data-batch]');
+  const html = `<div data-batch="${key}">${body}</div>`;
+  if (!cur) { openModal({ title, body: html, footer, size }); return; }
+  const same = cur.dataset.batch === key;
+  const st = same ? mb.scrollTop : 0, inner = cur.querySelector('.max-h-64'), st2 = same && inner ? inner.scrollTop : 0;
+  const h = mb.parentElement.querySelector('h3'); if (h) h.innerHTML = title;
+  mb.innerHTML = html;
+  const f = $('#modal-footer'); if (f) f.innerHTML = footer;
+  mb.scrollTop = st; const in2 = mb.querySelector('.max-h-64'); if (in2) in2.scrollTop = st2;
+  refreshIcons();
+}
+
+function renderBatch() {
+  const j = getJob(batch?.jobId);
+  if (!j) { batch = null; saveBatch(); return; }
+  if (batch.step === 'run') return renderBatchRun(j);
+  if (batch.step === 'done') return renderBatchDone(j);
+  const places = batchPlaces();
+  if (!batch.sel) batch.sel = places.filter(g => g.lastDays === null || g.lastDays >= 3).slice(0, 8).map(g => g.place);
+  const vs = variantsOf(j);
+  const nSel = batch.sel.length;
+  batchModal('pick', {
+    title: 'Đăng 1 job vào nhiều nhóm',
+    size: 'sm:max-w-2xl',
+    body: `<div class="space-y-4">
+      <div><label class="label">Job</label><select class="input" data-change="batch-job">
+        ${data.jobs.map(x => `<option value="${x.id}" ${x.id === j.id ? 'selected' : ''}>${esc(x.title)}${x.company ? ' – ' + esc(x.company) : ''}</option>`).join('')}</select>
+        ${j.postText ? '' : `<p class="text-xs text-rose-600 mt-1">Job này chưa có bài đăng – vào tab Job bấm Sửa để viết bài (hoặc dùng AI tạo phiên bản bên dưới).</p>`}</div>
+
+      <div>
+        <div class="flex items-center gap-2 mb-1.5"><span class="label !mb-0 flex-1">Chọn nhóm / trang (${nSel} đã chọn)</span>
+          <button class="text-xs text-indigo-600 hover:underline" data-action="batch-all">${nSel === places.length ? 'Bỏ chọn hết' : 'Chọn tất cả'}</button></div>
+        ${places.length ? `<div class="rounded-xl border border-slate-200 divide-y divide-slate-100 max-h-64 overflow-y-auto thin-scroll">${places.map(g => `
+          <label class="flex items-center gap-2.5 px-3 py-2 cursor-pointer hover:bg-slate-50">
+            <input type="checkbox" class="w-4 h-4 accent-indigo-600 shrink-0" data-change="batch-pick" value="${esc(g.place)}" ${batch.sel.includes(g.place) ? 'checked' : ''}>
+            <span class="min-w-0 flex-1"><span class="block text-sm font-medium text-slate-800 truncate">${esc(g.place)}${g.isNew ? ' <span class="badge bg-sky-50 text-sky-700 !py-0">mới</span>' : ''}</span>
+              <span class="block text-[11px] text-slate-500 truncate">${esc(SOCIAL_CHANNELS[g.channel] || 'Khác')}${g.n ? ` · ${g.n} bài · ${Math.round(g.avg)}đ/bài` : ''}${g.url ? '' : ' · <span class="text-amber-600">chưa có link</span>'}</span></span>
+            <span class="text-[11px] shrink-0 ${g.lastDays === null ? 'text-slate-400' : g.lastDays < 3 ? 'text-rose-600 font-medium' : 'text-slate-500'}">${g.lastDays === null ? 'chưa đăng job này' : g.lastDays === 0 ? 'vừa đăng hôm nay' : `đăng ${g.lastDays} ngày trước`}</span>
+          </label>`).join('')}</div>` : '<p class="text-sm text-slate-500">Chưa có nhóm nào trong sổ. Thêm nhóm bên dưới.</p>'}
+        <div class="grid grid-cols-1 sm:grid-cols-[1fr_1fr_auto_auto] gap-2 mt-2" id="batch-new">
+          <input class="input" id="bn-place" placeholder="Tên nhóm mới" list="place-list2"><datalist id="place-list2"></datalist>
+          <input class="input" id="bn-url" type="url" placeholder="Link nhóm https://...">
+          <select class="input !w-auto" id="bn-ch">${Object.entries(SOCIAL_CHANNELS).map(([k, l]) => `<option value="${k}">${l}</option>`).join('')}</select>
+          <button class="btn-soft" data-action="batch-add-place">${ic('plus', 'w-4 h-4')}Thêm</button>
+        </div>
+      </div>
+
+      <div>
+        <span class="label">Nội dung</span>
+        <div class="grid sm:grid-cols-2 gap-2">
+          ${[['same', 'Cùng 1 bài cho mọi nhóm', 'Nhanh, nhưng đăng y hệt nhiều nhóm dễ bị Facebook giảm hiển thị'], ['variants', 'Mỗi nhóm 1 phiên bản', 'Xoay vòng các phiên bản bên dưới, app ghi nhớ bản nào ra nhiều CV']].map(([k, l, d]) => `
+            <label class="rounded-xl border p-2.5 cursor-pointer ${batch.mode === k ? 'border-indigo-400 bg-indigo-50/60' : 'border-slate-200'}">
+              <input type="radio" name="bmode" class="accent-indigo-600" data-change="batch-mode" value="${k}" ${batch.mode === k ? 'checked' : ''}> <span class="text-sm font-medium text-slate-800">${l}</span>
+              <span class="block text-[11px] text-slate-500 mt-0.5">${d}</span></label>`).join('')}
+        </div>
+        ${batch.mode === 'variants' ? `
+        <div class="mt-2 space-y-2">
+          ${vs.map(v => `<details class="rounded-xl border border-slate-200 bg-slate-50/50">
+            <summary class="px-3 py-2 text-sm font-medium text-slate-700 cursor-pointer flex items-center gap-2"><span class="flex-1 truncate">${esc(v.label)}</span><span class="text-[11px] text-slate-400">${v.text.length} ký tự</span>
+              ${v.id === 'base' ? '' : `<button class="icon-btn-sm !w-7 !h-7" data-action="batch-del-variant" data-id="${v.id}" title="Xóa phiên bản">${ic('trash-2', 'w-3.5 h-3.5')}</button>`}</summary>
+            <textarea class="input text-[13px] !rounded-t-none border-0 border-t" rows="6" data-input="batch-variant-text" data-id="${v.id}" ${v.id === 'base' ? 'readonly title="Sửa bài gốc trong form Job"' : ''}>${esc(v.text)}</textarea>
+          </details>`).join('') || '<p class="text-xs text-slate-500">Chưa có phiên bản nào.</p>'}
+          <div class="flex flex-wrap items-center gap-2">
+            <button class="btn-ai btn-sm" data-action="batch-ai-variants">${ic('sparkles', 'w-3.5 h-3.5')}AI tạo phiên bản</button>
+            <select class="input-sm !text-xs !w-auto" id="batch-vcount">${[3, 4, 5].map(n => `<option value="${n}" ${n === Math.min(5, Math.max(3, nSel)) ? 'selected' : ''}>${n} bản</option>`).join('')}</select>
+            <span class="text-[11px] text-slate-400">Dùng hồ sơ văn phong của bạn, giữ nguyên thông tin thật</span>
+          </div>
+        </div>` : ''}
+      </div>
+    </div>`,
+    footer: `<button class="btn-ghost" data-action="batch-cancel">Hủy</button>
+      <button class="btn-primary" data-action="batch-start" ${nSel ? '' : 'disabled'}>${ic('send', 'w-4 h-4')}Bắt đầu đăng ${nSel} nhóm</button>`
+  });
+  const dl = $('#place-list2'); if (dl) dl.innerHTML = [...knownPlaces().keys()].map(k => `<option value="${esc(k)}">`).join('');
+}
+
+function batchAddPlace() {
+  const place = $('#bn-place').value.trim(), url = $('#bn-url').value.trim(), channel = $('#bn-ch').value;
+  if (!place) { toast('Nhập tên nhóm', 'error'); $('#bn-place').focus(); return; }
+  const known = knownPlaces();
+  if (!batch.extra.some(e => e.place === place) && !placeStats().some(g => g.place === place)) batch.extra.unshift({ place, url: url || known.get(place) || '', channel });
+  if (!batch.sel.includes(place)) batch.sel.push(place);
+  saveBatch(); renderBatch();
+}
+
+function batchStart() {
+  const j = getJob(batch.jobId);
+  const vs = variantsOf(j);
+  if (!vs.length) { toast('Job chưa có nội dung bài – viết bài hoặc tạo phiên bản trước', 'error'); return; }
+  const places = batchPlaces();
+  const sel = places.filter(g => batch.sel.includes(g.place));
+  if (!sel.length) return;
+  const pool = batch.mode === 'variants' ? vs : vs.slice(0, 1);
+  // Ưu tiên phiên bản chưa dùng ở nhóm đó trước đây
+  const useCount = Object.fromEntries(pool.map(v => [v.id, 0]));
+  batch.items = sel.map(g => {
+    const usedHere = new Set(data.posts.filter(p => p.place === g.place && p.jobId === j.id).map(p => p.variantId || 'base'));
+    const fresh = pool.filter(v => !usedHere.has(v.id));
+    // Chia đều: chọn phiên bản ít được dùng nhất trong lượt này
+    const v = [...(fresh.length ? fresh : pool)].sort((a, b) => useCount[a.id] - useCount[b.id])[0];
+    useCount[v.id]++;
+    return { place: g.place, url: g.url || '', channel: g.channel || 'facebook', variantId: v.id, status: 'todo', link: '' };
+  });
+  batch.i = 0; batch.step = 'run'; saveBatch(); renderBatch();
+}
+
+function renderBatchRun(j) {
+  const items = batch.items;
+  let i = batch.i;
+  if (!items[i] || items[i].status !== 'todo') { i = items.findIndex(x => x.status === 'todo'); batch.i = i; }
+  if (i < 0) { batch.step = 'done'; saveBatch(); return renderBatchDone(j); }
+  const it = items[i];
+  const vs = variantsOf(j);
+  const v = vs.find(x => x.id === it.variantId) || vs[0];
+  const done = items.filter(x => x.status === 'done').length;
+  batchModal('run-' + i, {
+    title: `Đăng nhiều nhóm · ${esc(j.title)}`,
+    size: 'sm:max-w-2xl',
+    body: `<div class="space-y-3">
+      <div>
+        <div class="flex items-center justify-between text-xs text-slate-500 mb-1"><span>Nhóm ${i + 1}/${items.length}</span><span>Đã đăng ${done} · bỏ qua ${items.filter(x => x.status === 'skip').length}</span></div>
+        <div class="h-1.5 rounded-full bg-slate-100 overflow-hidden"><div class="h-full bg-indigo-500" style="width:${(items.filter(x => x.status !== 'todo').length / items.length) * 100}%"></div></div>
+        <div class="flex flex-wrap gap-1 mt-2">${items.map((x, n) => `<button class="badge !py-0.5 ${n === i ? 'bg-indigo-600 text-white' : x.status === 'done' ? 'bg-emerald-100 text-emerald-700' : x.status === 'skip' ? 'bg-slate-100 text-slate-400 line-through' : 'bg-slate-100 text-slate-600'}" data-action="batch-goto" data-i="${n}">${x.status === 'done' ? '✓ ' : ''}${esc(x.place)}</button>`).join('')}</div>
+      </div>
+      <div class="rounded-2xl border border-indigo-100 bg-indigo-50/50 p-3">
+        <div class="font-semibold text-slate-900">${esc(it.place)}</div>
+        <div class="text-xs text-slate-500">${esc(SOCIAL_CHANNELS[it.channel] || 'Khác')}${it.url ? ` · <a class="text-indigo-600 hover:underline break-all" href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.url.replace(/^https?:\/\/(www\.)?/, '').slice(0, 50))}</a>` : ' · <span class="text-amber-600">chưa có link nhóm – tự mở app để đăng</span>'}</div>
+        ${vs.length > 1 ? `<div class="mt-2 flex items-center gap-2"><span class="text-xs text-slate-500">Phiên bản</span><select class="input-sm !text-xs !w-auto flex-1" data-change="batch-item-variant">${vs.map(x => `<option value="${x.id}" ${x.id === v.id ? 'selected' : ''}>${esc(x.label)}</option>`).join('')}</select></div>` : ''}
+        <div class="mt-2 text-[13px] text-slate-700 whitespace-pre-line bg-white rounded-xl border border-slate-100 p-2.5 max-h-48 overflow-y-auto thin-scroll">${esc(v.text)}</div>
+        <div class="grid ${canShare() ? 'grid-cols-2' : 'grid-cols-1'} gap-2 mt-2">
+          <button class="btn-primary !py-2.5" data-action="batch-copy-open">${ic('send', 'w-4 h-4')}${it.url ? 'Copy & mở nhóm' : 'Copy bài'}</button>
+          ${canShare() ? `<button class="btn-ghost !py-2.5" data-action="batch-share">${ic('share', 'w-4 h-4')}Chia sẻ sang app</button>` : ''}
+        </div>
+      </div>
+      <div><label class="label">Link bài vừa đăng <span class="font-normal text-slate-400">(không bắt buộc – dán sau cũng được)</span></label>
+        <input class="input" id="batch-link" type="url" value="${esc(it.link || '')}" placeholder="https://facebook.com/groups/.../posts/..."></div>
+      ${!it.url ? `<div><label class="label">Link nhóm <span class="font-normal text-slate-400">(lưu lại cho lần sau)</span></label><input class="input" id="batch-place-url" type="url" placeholder="https://facebook.com/groups/..."></div>` : ''}
+    </div>`,
+    footer: `<button class="btn-ghost mr-auto" data-action="close-modal" title="Đóng lại, lát quay lại tiếp">${ic('pause', 'w-4 h-4')}<span class="hidden sm:inline">Để sau</span></button>
+      <button class="btn-ghost" data-action="batch-skip">Bỏ qua</button>
+      <button class="btn-success" data-action="batch-done">${ic('check', 'w-4 h-4')}Đã đăng${batchLeft() > 1 ? ' · nhóm tiếp' : ''}</button>`
+  });
+}
+
+function batchCurrent() { const j = getJob(batch?.jobId); const it = batch?.items?.[batch.i]; const v = variantsOf(j).find(x => x.id === it?.variantId) || variantsOf(j)[0]; return { j, it, v }; }
+function batchCopyOpen() {
+  const { it, v } = batchCurrent(); if (!it || !v) return;
+  copyText(v.text, it.url ? 'Đã copy bài – dán vào nhóm vừa mở' : 'Đã copy bài');
+  if (it.url) window.open(it.url, '_blank', 'noopener');
+}
+function batchMark(status) {
+  const { j, it, v } = batchCurrent(); if (!it) return;
+  if (status === 'done') {
+    const link = ($('#batch-link')?.value || '').trim();
+    const purl = ($('#batch-place-url')?.value || '').trim();
+    if (purl) it.url = purl;
+    const now = new Date().toISOString();
+    const post = { id: uid(), jobId: j.id, channel: it.channel, place: it.place, placeUrl: it.url, url: link, postedAt: todayStr(), text: v?.text || '',
+      variantId: v?.id || 'base', variantLabel: v && v.id !== 'base' ? v.label : '', stats: {}, note: '', leads: [], createdAt: now, updatedAt: now };
+    data.posts.unshift(post);
+    it.postId = post.id;
+    save();
+  }
+  it.status = status;
+  const next = batch.items.findIndex((x, n) => n > batch.i && x.status === 'todo');
+  batch.i = next >= 0 ? next : batch.items.findIndex(x => x.status === 'todo');
+  if (batch.i < 0) batch.step = 'done';
+  saveBatch(); renderBatch();
+  if (UI.tab === 'social') { const y = window.scrollY; render(); window.scrollTo(0, y); }
+}
+function renderBatchDone(j) {
+  const done = batch.items.filter(x => x.status === 'done');
+  batchModal('done', {
+    title: 'Đã đăng xong',
+    size: 'sm:max-w-2xl',
+    body: `<div class="text-center py-2">
+      <div class="w-14 h-14 rounded-full bg-emerald-100 text-emerald-600 grid place-items-center mx-auto mb-3">${ic('check-check', 'w-7 h-7')}</div>
+      <div class="font-semibold text-slate-900">${esc(j.title)}</div>
+      <p class="text-sm text-slate-600 mt-1">Đã ghi ${done.length} bài đăng${done.length < batch.items.length ? `, bỏ qua ${batch.items.length - done.length} nhóm` : ''}.</p>
+      ${done.some(x => !data.posts.find(p => p.id === x.postId)?.url) ? '<p class="text-xs text-slate-500 mt-2">Bài nào chưa dán link: vào tab Social → bấm biểu tượng số liệu của bài để dán sau.</p>' : ''}
+      <p class="text-xs text-slate-500 mt-2">1–2 ngày nữa quay lại nhập số liệu – app sẽ nhắc ở tab Social.</p>
+    </div>`,
+    footer: `<button class="btn-primary" data-action="batch-finish">Xong</button>`
+  });
 }
 
 /* ---------- Lọc comment bằng AI ---------- */
@@ -2091,42 +2452,84 @@ function deleteCandidate(id) {
 /* =========================================================
    TAB 4: TEMPLATES
    ========================================================= */
+const TPL_GROUPS = {
+  prompt: { title: 'Prompt AI', sub: 'Dán vào Gemini / ChatGPT, thay phần [ ... ]', icon: 'bot', color: 'bg-fuchsia-50 text-fuchsia-600' },
+  message: { title: 'Tin nhắn Zalo / Email', sub: 'Copy, sửa tên rồi gửi cho ứng viên', icon: 'message-square-text', color: 'bg-sky-50 text-sky-600' }
+};
 function renderTemplates() {
-  const groups = [
-    { key: 'prompt', title: 'Bộ Prompt AI cho HR', sub: 'Dán vào Gemini / ChatGPT, thay phần [ ... ]', icon: 'bot', color: 'bg-fuchsia-50 text-fuchsia-600' },
-    { key: 'message', title: 'Tin nhắn mẫu Zalo / Email', sub: 'Copy, sửa tên rồi gửi cho ứng viên', icon: 'message-square-text', color: 'bg-sky-50 text-sky-600' }
-  ];
+  const f = UI.tpl;
+  const cnt = g => data.templates.filter(t => !g || (g === 'pin' ? t.pinned : t.group === g)).length;
   return `
-  ${pageHeader('Kho Prompt & Tin nhắn mẫu', 'Bấm “Copy nhanh” để dùng ngay · tự thêm mẫu của riêng bạn')}
-  ${profileCard()}
-  <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-    ${groups.map(g => {
-      const items = data.templates.filter(t => t.group === g.key);
-      return `<section class="card p-3 sm:p-4 min-w-0">
-        <div class="flex items-center gap-2 mb-3">
-          <span class="w-9 h-9 rounded-xl grid place-items-center ${g.color}">${ic(g.icon, 'w-5 h-5')}</span>
-          <div class="flex-1 min-w-0"><h2 class="font-semibold text-slate-800">${g.title}</h2><div class="text-xs text-slate-500">${g.sub}</div></div>
-          <button class="btn-soft btn-sm" data-action="add-template" data-group="${g.key}">${ic('plus', 'w-3.5 h-3.5')}Thêm mẫu</button>
-        </div>
-        <div class="space-y-2.5">
-          ${items.length ? items.map(templateItem).join('') : '<div class="text-sm text-slate-400 text-center py-6">Chưa có mẫu nào</div>'}
-        </div>
-      </section>`;
-    }).join('')}
-  </div>`;
+  ${pageHeader('Kho Prompt & Tin nhắn mẫu', `${data.templates.length} mẫu · gõ để tìm, bấm tiêu đề để xem nội dung`,
+    `<button class="btn-ghost" data-action="open-profile">${ic('user-round-pen', 'w-4 h-4')}Hồ sơ văn phong AI</button>
+     <button class="btn-primary" data-action="add-template" data-group="${f.group === 'prompt' ? 'prompt' : 'message'}">${ic('plus', 'w-4 h-4')}Thêm mẫu</button>`)}
+  <div class="sticky top-[57px] md:top-[105px] z-20 -mx-3 sm:mx-0 px-3 sm:px-0 py-2 bg-slate-50/95 backdrop-blur">
+    <div class="relative"><span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">${ic('search', 'w-4 h-4')}</span>
+      <input class="input !pl-9" id="tpl-q" data-input="tpl-search" value="${esc(f.q)}" placeholder="Tìm mẫu theo tiêu đề hoặc nội dung..." autocomplete="off"></div>
+    <div class="flex gap-1.5 mt-2 overflow-x-auto thin-scroll pb-0.5">
+      ${[['', 'Tất cả', 'layout-list'], ['pin', 'Đã ghim', 'star'], ['prompt', 'Prompt AI', 'bot'], ['message', 'Tin nhắn', 'message-square-text']].map(([k, l, i]) =>
+        `<button class="shrink-0 px-3 py-1.5 rounded-full text-xs font-medium flex items-center gap-1.5 border ${f.group === k ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}" data-action="tpl-group" data-group="${k}">${ic(i, 'w-3.5 h-3.5')}${l} <span class="opacity-70">${cnt(k)}</span></button>`).join('')}
+    </div>
+  </div>
+  <div id="tpl-list" class="mt-2">${tplListHtml()}</div>`;
 }
 
-function templateItem(t) {
-  return `<article class="rounded-xl border border-slate-200 bg-slate-50/50 p-3">
-    <div class="flex items-start gap-2">
-      <h3 class="font-semibold text-sm text-slate-800 flex-1 pt-1">${esc(t.title)} ${t.builtin ? '' : '<span class="badge bg-indigo-50 text-indigo-600 ml-1">Của tôi</span>'}</h3>
-      <button class="icon-btn-sm" data-action="edit-template" data-id="${t.id}" title="Sửa">${ic('pencil', 'w-4 h-4')}</button>
-      <button class="icon-btn-sm hover:!text-rose-600 hover:!bg-rose-50" data-action="delete-template" data-id="${t.id}" title="Xóa">${ic('trash-2', 'w-4 h-4')}</button>
+function tplListHtml() {
+  const f = UI.tpl;
+  const q = (f.q || '').toLowerCase().trim();
+  const words = q.split(/\s+/).filter(Boolean);
+  let list = data.templates.filter(t => (!f.group || (f.group === 'pin' ? t.pinned : t.group === f.group)) &&
+    words.every(w => `${t.title} ${t.content}`.toLowerCase().includes(w)));
+  // Khớp tiêu đề lên trước, rồi mẫu đã ghim
+  const titleHit = t => words.length && words.every(w => t.title.toLowerCase().includes(w)) ? 0 : 1;
+  list = list.map((t, i) => [t, i]).sort((a, b) => titleHit(a[0]) - titleHit(b[0]) || (b[0].pinned ? 1 : 0) - (a[0].pinned ? 1 : 0) || a[1] - b[1]).map(x => x[0]);
+  if (!list.length) return `<div class="card p-8 text-center text-slate-500">${ic('search-x', 'w-8 h-8 mx-auto mb-2 text-slate-300')}
+    <p class="font-medium text-slate-700">${q ? `Không có mẫu nào chứa “${esc(f.q)}”` : f.group === 'pin' ? 'Chưa ghim mẫu nào' : 'Chưa có mẫu nào'}</p>
+    <p class="text-sm mt-1">${f.group === 'pin' ? 'Bấm ngôi sao ☆ cạnh mẫu hay dùng để ghim lên đầu.' : 'Bấm “Thêm mẫu” để tạo mẫu của riêng bạn.'}</p></div>`;
+  const groups = f.group && f.group !== 'pin' ? [f.group] : ['prompt', 'message'];
+  return groups.map(g => {
+    const items = list.filter(t => t.group === g);
+    if (!items.length) return '';
+    const G = TPL_GROUPS[g];
+    return `<section class="mb-4">
+      ${groups.length > 1 ? `<div class="flex items-center gap-2 mb-1.5 px-1"><span class="w-6 h-6 rounded-lg grid place-items-center ${G.color}">${ic(G.icon, 'w-3.5 h-3.5')}</span>
+        <h2 class="text-sm font-semibold text-slate-700">${G.title}</h2><span class="text-xs text-slate-400">${items.length}</span></div>` : ''}
+      <div class="card divide-y divide-slate-100 overflow-hidden">${items.map(t => tplRow(t, words)).join('')}</div>
+    </section>`;
+  }).join('');
+}
+
+function hl(text, words) {
+  let s = esc(text);
+  for (const w of words) { if (w.length < 2) continue; const e = esc(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); s = s.replace(new RegExp(`(${e})`, 'gi'), '<mark class="bg-amber-100 text-inherit rounded px-0.5">$1</mark>'); }
+  return s;
+}
+
+function tplRow(t, words = []) {
+  const open = UI.tpl.open === t.id;
+  const snippet = t.content.replace(/\s+/g, ' ').slice(0, 140);
+  return `<article class="${open ? 'bg-indigo-50/40' : ''}" id="tpl-${t.id}">
+    <div class="flex items-center gap-1.5 px-2 sm:px-3 py-2">
+      <button class="icon-btn-sm !w-8 ${t.pinned ? '!text-amber-500' : '!text-slate-300 hover:!text-amber-500'}" data-action="tpl-pin" data-id="${t.id}" title="${t.pinned ? 'Bỏ ghim' : 'Ghim lên đầu'}">${ic('star', 'w-4 h-4' + (t.pinned ? ' fill-current' : ''))}</button>
+      <button class="min-w-0 flex-1 text-left py-0.5" data-action="tpl-toggle" data-id="${t.id}">
+        <div class="text-sm font-medium text-slate-800 truncate">${hl(t.title, words)}${t.builtin ? '' : ' <span class="badge bg-indigo-50 text-indigo-600 !py-0 ml-0.5">Của tôi</span>'}</div>
+        ${open ? '' : `<div class="text-xs text-slate-500 truncate">${hl(snippet, words)}</div>`}
+      </button>
+      <button class="btn-primary btn-sm shrink-0" data-action="copy-template" data-id="${t.id}">${ic('copy', 'w-3.5 h-3.5')}<span class="hidden sm:inline">Copy</span></button>
+      <button class="icon-btn-sm shrink-0" data-action="tpl-toggle" data-id="${t.id}" title="${open ? 'Thu gọn' : 'Xem nội dung'}">${ic(open ? 'chevron-up' : 'chevron-down', 'w-4 h-4')}</button>
     </div>
-    <div class="mt-1.5 text-[13px] text-slate-600 whitespace-pre-line max-h-40 overflow-y-auto thin-scroll bg-white rounded-lg border border-slate-100 p-2.5">${esc(t.content)}</div>
-    <button class="btn-primary btn-sm w-full mt-2 !py-2" data-action="copy-template" data-id="${t.id}">${ic('copy', 'w-3.5 h-3.5')}Copy nhanh</button>
+    ${open ? `<div class="px-3 pb-3 sm:pl-12">
+      <div class="text-[13px] text-slate-700 whitespace-pre-line bg-white rounded-xl border border-slate-200 p-3 max-h-[50vh] overflow-y-auto thin-scroll">${hl(t.content, words)}</div>
+      <div class="flex items-center gap-1.5 mt-2">
+        <button class="btn-primary btn-sm" data-action="copy-template" data-id="${t.id}">${ic('copy', 'w-3.5 h-3.5')}Copy nhanh</button>
+        <span class="flex-1"></span>
+        <button class="btn-ghost btn-sm" data-action="edit-template" data-id="${t.id}">${ic('pencil', 'w-3.5 h-3.5')}Sửa</button>
+        <button class="icon-btn-sm hover:!text-rose-600 hover:!bg-rose-50" data-action="delete-template" data-id="${t.id}" title="Xóa">${ic('trash-2', 'w-4 h-4')}</button>
+      </div>
+    </div>` : ''}
   </article>`;
 }
+function refreshTplList() { const el = $('#tpl-list'); if (el) { el.innerHTML = tplListHtml(); refreshIcons(); } }
 
 function openTemplateForm(id, group) {
   const t = id ? data.templates.find(x => x.id === id) : null;
@@ -2664,6 +3067,273 @@ function wipeAll() {
 }
 
 /* =========================================================
+   ĐỒNG BỘ GOOGLE DRIVE (giữa iPhone, Android, máy tính)
+   Dữ liệu nằm trong vùng ẩn của app trên Drive của chính bạn (appDataFolder).
+   API key Gemini KHÔNG được đồng bộ.
+   ========================================================= */
+const GDRIVE_CLIENT_ID = ''; // Client ID OAuth (không phải bí mật) – điền sẵn để máy khác chỉ cần đăng nhập
+const GDRIVE_SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
+const SYNC_FILE = 'hhdesk-data.json';
+const LS_SYNC_BASE = 'hhdesk.syncbase.v1';
+const LS_OAUTH = 'hhdesk.oauth.v1';
+const SYNC_LISTS = ['jobs', 'candidates', 'templates', 'posts'];
+const syncState = { busy: false, again: false, timer: null, error: '' };
+const syncCfg = () => settings.sync && typeof settings.sync === 'object' ? settings.sync : (settings.sync = {});
+const syncClientId = () => String(syncCfg().clientId || GDRIVE_CLIENT_ID || '').trim();
+const syncEnabled = () => !!syncCfg().on && !!syncClientId();
+const syncTokenOk = () => { const s = syncCfg(); return !!s.token && Number(s.tokenExp) > Date.now() + 60000; };
+const sameJ = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const syncCore = d => ({ jobs: d.jobs, candidates: d.candidates, templates: d.templates, posts: d.posts, profile: d.profile });
+
+function merge3List(base, local, remote) {
+  const B = new Map((base || []).map(x => [x.id, x])), L = new Map((local || []).map(x => [x.id, x])), R = new Map((remote || []).map(x => [x.id, x]));
+  const ids = [...(remote || []).map(x => x.id).filter(id => !L.has(id)), ...(local || []).map(x => x.id)];
+  const out = [];
+  for (const id of new Set(ids)) {
+    const b = B.get(id), l = L.get(id), r = R.get(id);
+    if (b) {
+      if (!l) { if (r && !sameJ(r, b)) out.push(r); continue; }   // máy này đã xóa (trừ khi máy kia vừa sửa)
+      if (!r) { if (!sameJ(l, b)) out.push(l); continue; }        // máy kia đã xóa
+      if (sameJ(l, b)) out.push(r);
+      else if (sameJ(r, b)) out.push(l);
+      else out.push(String(r.updatedAt || '') > String(l.updatedAt || '') ? r : l); // cả hai cùng sửa: lấy bản mới hơn
+    } else out.push(l || r);
+  }
+  return out;
+}
+function mergeData(base, local, remote) {
+  const out = {};
+  for (const k of SYNC_LISTS) out[k] = merge3List(base?.[k], local[k], remote[k]);
+  const localProfileUntouched = base ? sameJ(local.profile, base.profile) : sameJ(local.profile, { ...DEFAULT_PROFILE, ...local.profile }) && !local.profile?.name && !local.profile?.phone && !(local.profile?.samples || []).some(Boolean);
+  out.profile = localProfileUntouched ? (remote.profile || local.profile) : local.profile;
+  return normalizeData({ ...out, meta: local.meta });
+}
+
+function scheduleSync(ms = 4000) {
+  if (!syncEnabled()) return;
+  if (!syncTokenOk()) { renderToolbar(); refreshIcons(); return; }
+  clearTimeout(syncState.timer);
+  syncState.timer = setTimeout(() => syncNow({ silent: true }), ms);
+}
+
+let gisLoading = null;
+function loadGis() {
+  if (window.google?.accounts?.oauth2) return Promise.resolve();
+  return gisLoading || (gisLoading = new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+    s.onload = () => res();
+    s.onerror = () => { gisLoading = null; s.remove(); rej(new Error('Không tải được đăng nhập Google – kiểm tra mạng')); };
+    document.head.appendChild(s);
+  }));
+}
+function setSyncToken(token, sec) {
+  const s = syncCfg();
+  s.token = token; s.tokenExp = Date.now() + (Number(sec) || 3600) * 1000; s.on = true; s.everLogged = true;
+  saveSettings(); renderToolbar(); refreshIcons();
+}
+function syncLogin() {
+  const cid = syncClientId();
+  if (!cid) { openSync(); return; }
+  if (!window.google?.accounts?.oauth2) {
+    loadGis().then(() => toast('Đã sẵn sàng – bấm lại để đăng nhập Google', 'info')).catch(e => toast(e.message, 'error'));
+    return;
+  }
+  try {
+    const client = google.accounts.oauth2.initTokenClient({
+      client_id: cid, scope: GDRIVE_SCOPE,
+      callback: r => {
+        if (r.error) { toast('Đăng nhập Google không thành công: ' + r.error, 'error'); return; }
+        setSyncToken(r.access_token, r.expires_in);
+        if ($('#sync-form')) closeModal(true);
+        syncNow();
+      },
+      error_callback: e => {
+        if (e?.type === 'popup_failed_to_open') toast('Trình duyệt chặn cửa sổ đăng nhập – mở Đồng bộ, chọn “Đăng nhập kiểu chuyển trang”', 'error');
+        else if (e?.type !== 'popup_closed') toast('Lỗi đăng nhập Google', 'error');
+      }
+    });
+    client.requestAccessToken({ prompt: syncCfg().everLogged ? '' : 'consent' });
+  } catch (e) { toast('Lỗi đăng nhập Google: ' + e.message, 'error'); }
+}
+function syncLoginRedirect() {
+  const cid = syncClientId(); if (!cid) return;
+  const state = uid();
+  localStorage.setItem(LS_OAUTH, state);
+  location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
+    client_id: cid, redirect_uri: location.origin + location.pathname, response_type: 'token', scope: GDRIVE_SCOPE, include_granted_scopes: 'true', state
+  });
+}
+function handleOauthRedirect() {
+  if (!/(^|[#&])(access_token|error)=/.test(location.hash)) return false;
+  const h = new URLSearchParams(location.hash.slice(1));
+  history.replaceState(null, '', location.pathname + location.search);
+  const st = localStorage.getItem(LS_OAUTH); localStorage.removeItem(LS_OAUTH);
+  if (!st || h.get('state') !== st) return false;
+  if (h.get('error')) { toast('Đăng nhập Google không thành công: ' + h.get('error'), 'error'); return false; }
+  setSyncToken(h.get('access_token'), h.get('expires_in'));
+  return true;
+}
+
+async function gd(path, opts = {}) {
+  const r = await fetch('https://www.googleapis.com/' + path, { ...opts, headers: { Authorization: 'Bearer ' + syncCfg().token, ...(opts.headers || {}) } });
+  if (r.status === 401) {
+    const s = syncCfg(); s.token = ''; s.tokenExp = 0; saveSettings();
+    const e = new Error('Phiên đăng nhập Google đã hết – bấm biểu tượng đám mây để đăng nhập lại'); e.auth = true; throw e;
+  }
+  if (!r.ok) {
+    let m = ''; try { m = (await r.json()).error?.message || ''; } catch {}
+    if (r.status === 403 && /has not been used|disabled/i.test(m)) throw new Error('Google Drive API chưa được bật trong Google Cloud (xem bước 2 hướng dẫn)');
+    throw new Error(`Google Drive lỗi ${r.status}${m ? ': ' + m : ''}`);
+  }
+  return r;
+}
+async function gdFind() {
+  const q = encodeURIComponent(`name='${SYNC_FILE}' and trashed=false`);
+  const r = await gd(`drive/v3/files?spaces=appDataFolder&q=${q}&fields=files(id,modifiedTime)&orderBy=modifiedTime%20desc`);
+  return (await r.json()).files?.[0] || null;
+}
+async function gdDownload(id) { return (await gd(`drive/v3/files/${id}?alt=media`)).json(); }
+async function gdUpload(id, payload) {
+  const body = JSON.stringify(payload);
+  if (id) { await gd(`upload/drive/v3/files/${id}?uploadType=media`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body }); return id; }
+  const b = 'hhdesk' + uid();
+  const meta = JSON.stringify({ name: SYNC_FILE, parents: ['appDataFolder'], mimeType: 'application/json' });
+  const r = await gd('upload/drive/v3/files?uploadType=multipart&fields=id', {
+    method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${b}` },
+    body: `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${body}\r\n--${b}--`
+  });
+  return (await r.json()).id;
+}
+
+async function syncNow({ silent = false } = {}) {
+  if (!syncEnabled()) { if (!silent) openSync(); return; }
+  if (!syncTokenOk()) { if (!silent) syncLogin(); else { renderToolbar(); refreshIcons(); } return; }
+  if (syncState.busy) { syncState.again = true; return; }
+  syncState.busy = true; syncState.error = ''; renderToolbar(); refreshIcons();
+  try {
+    const start = JSON.parse(JSON.stringify(syncCore(data)));
+    let base = null; try { base = JSON.parse(localStorage.getItem(LS_SYNC_BASE) || 'null'); } catch {}
+    const f = await gdFind();
+    let merged = normalizeData({ ...start, meta: data.meta }), remote = null;
+    if (f) {
+      remote = normalizeData(await gdDownload(f.id));
+      const sampleOnly = !base && [data.jobs, data.candidates, data.posts].every(a => a.every(x => x.isSample));
+      merged = sampleOnly ? normalizeData({ ...syncCore(remote), meta: data.meta }) : mergeData(base, normalizeData({ ...start, meta: data.meta }), remote);
+    }
+    const core = syncCore(merged);
+    const s = syncCfg();
+    if (!remote || !sameJ(core, syncCore(remote))) s.fileId = await gdUpload(f?.id, { app: 'hh-desk', version: 1, savedAt: new Date().toISOString(), ...core });
+    else s.fileId = f.id;
+    localStorage.setItem(LS_SYNC_BASE, JSON.stringify(core));
+    // Nếu trong lúc đồng bộ bạn vừa sửa gì đó: gộp tiếp, không mất thay đổi
+    const cur = syncCore(data);
+    let next = merged;
+    if (!sameJ(cur, start)) { next = mergeData(start, normalizeData({ ...cur, meta: data.meta }), merged); syncState.again = true; }
+    const changed = !sameJ(syncCore(next), cur);
+    if (changed) {
+      data = normalizeData({ ...syncCore(next), meta: data.meta });
+      save(false, true);
+      const y = window.scrollY; render(); window.scrollTo(0, y);
+    }
+    s.lastSync = new Date().toISOString(); saveSettings();
+    if (!silent) toast(changed ? 'Đã đồng bộ – có dữ liệu mới từ máy khác' : 'Đã đồng bộ với Google Drive');
+    else if (changed) toast('Đã nhận dữ liệu mới từ máy khác', 'info');
+  } catch (e) {
+    console.error(e);
+    syncState.error = e.message || 'Lỗi đồng bộ';
+    if (!silent || e.auth) toast(syncState.error, 'error');
+  } finally {
+    syncState.busy = false; renderToolbar(); refreshIcons();
+    if ($('#sync-form')) openSync();
+    if (syncState.again) { syncState.again = false; scheduleSync(1500); }
+  }
+}
+
+function syncButtonHtml() {
+  const on = syncEnabled();
+  const need = on && !syncTokenOk();
+  const err = on && !!syncState.error;
+  const icon = syncState.busy ? 'refresh-cw' : on ? (need || err ? 'cloud-off' : 'cloud') : 'cloud';
+  const label = !on ? 'Đồng bộ' : syncState.busy ? 'Đang đồng bộ' : need ? 'Đăng nhập lại' : 'Đồng bộ';
+  return `<button class="icon-btn md:w-auto md:px-3 md:gap-1.5 relative ${on && !need && !err ? 'text-sky-600' : ''}" data-action="sync-click" title="${on ? (need ? 'Phiên Google đã hết – bấm để đăng nhập lại và đồng bộ' : err ? 'Lỗi: ' + esc(syncState.error) : 'Đồng bộ ngay' + (syncCfg().lastSync ? ' · lần cuối ' + new Date(syncCfg().lastSync).toLocaleString('vi-VN') : '')) : 'Đồng bộ dữ liệu giữa các máy qua Google Drive'}">
+    ${ic(icon, 'w-5 h-5' + (syncState.busy ? ' animate-spin' : ''))}<span class="hidden md:inline text-sm font-medium">${label}</span>
+    ${need || err ? '<span class="absolute top-1.5 right-1.5 md:static w-2 h-2 rounded-full bg-amber-500"></span>' : ''}
+  </button>`;
+}
+function syncClick() {
+  if (!syncEnabled()) { openSync(); return; }
+  if (!syncTokenOk()) { syncLogin(); return; }
+  syncNow();
+}
+
+function openSync() {
+  const s = syncCfg(), on = syncEnabled(), ok = syncTokenOk();
+  const origin = location.origin, redirect = location.origin + location.pathname;
+  if (s.on || s.clientId || GDRIVE_CLIENT_ID) loadGis().catch(() => {});
+  openModal({
+    title: 'Đồng bộ giữa các máy (Google Drive)',
+    size: 'sm:max-w-2xl',
+    body: `<div id="sync-form" class="space-y-4">
+      <div class="rounded-xl bg-sky-50 border border-sky-100 px-3 py-2.5 text-xs text-sky-900 space-y-1">
+        <p>Dữ liệu (job, ứng viên, mẫu, bài đăng, hồ sơ văn phong) được lưu vào <b>vùng ẩn riêng của HH Desk trên Google Drive của bạn</b> – app không xem được file nào khác trong Drive, người khác cũng không thấy.</p>
+        <p>Mở app trên máy nào cũng tự lấy dữ liệu mới nhất; sửa trên máy nào thì vài giây sau tự đẩy lên. Hai máy cùng sửa khác mục vẫn gộp được, không mất.</p>
+        <p><b>API key Gemini không đồng bộ</b> – mỗi máy nhập key riêng.</p>
+      </div>
+      ${on ? `<div class="rounded-xl border border-slate-200 p-3 flex flex-wrap items-center gap-2">
+        <span class="w-9 h-9 rounded-xl grid place-items-center ${ok ? 'bg-emerald-50 text-emerald-600' : 'bg-amber-50 text-amber-600'}">${ic(ok ? 'cloud' : 'cloud-off', 'w-5 h-5')}</span>
+        <div class="min-w-0 flex-1"><div class="text-sm font-semibold text-slate-800">${ok ? 'Đang bật đồng bộ' : 'Đã bật – cần đăng nhập lại Google'}</div>
+          <div class="text-xs text-slate-500">${s.lastSync ? 'Lần cuối: ' + new Date(s.lastSync).toLocaleString('vi-VN') : 'Chưa đồng bộ lần nào'}${syncState.error ? ` · <span class="text-rose-600">${esc(syncState.error)}</span>` : ''}</div></div>
+        <button class="btn-primary btn-sm" data-action="sync-click" ${syncState.busy ? 'disabled' : ''}>${ic('refresh-cw', 'w-3.5 h-3.5' + (syncState.busy ? ' animate-spin' : ''))}${ok ? 'Đồng bộ ngay' : 'Đăng nhập & đồng bộ'}</button>
+      </div>
+      <p class="text-[11px] text-slate-500">Vì lý do bảo mật, Google chỉ cho phiên đăng nhập kéo dài 1 giờ. Hết giờ, biểu tượng đám mây trên thanh trên cùng có chấm cam – bấm 1 lần là đăng nhập lại và đồng bộ.</p>` : ''}
+      <details ${syncClientId() ? '' : 'open'} class="rounded-xl border border-slate-200">
+        <summary class="px-3 py-2.5 text-sm font-semibold text-slate-800 cursor-pointer">Thiết lập lần đầu (làm 1 lần, ~5 phút, trên máy tính)</summary>
+        <ol class="px-4 pb-3 text-[13px] text-slate-700 list-decimal list-inside space-y-1.5">
+          <li>Vào <a class="text-indigo-600 underline" href="https://console.cloud.google.com/projectcreate" target="_blank" rel="noopener">console.cloud.google.com</a> bằng Gmail của bạn → tạo Project mới, đặt tên <b>HH Desk</b>.</li>
+          <li>Bật <a class="text-indigo-600 underline" href="https://console.cloud.google.com/apis/library/drive.googleapis.com" target="_blank" rel="noopener">Google Drive API</a> cho project đó (bấm <b>Enable</b>).</li>
+          <li>Vào <a class="text-indigo-600 underline" href="https://console.cloud.google.com/auth/overview" target="_blank" rel="noopener">Google Auth Platform</a> → <b>Get started</b>: App name <b>HH Desk</b>, email hỗ trợ = Gmail của bạn, Audience = <b>External</b> → Create. Sau đó mục <b>Audience</b> → <b>Test users</b> → thêm Gmail của bạn.</li>
+          <li>Mục <b>Clients</b> → <b>Create client</b> → loại <b>Web application</b>:
+            <div class="mt-1 ml-4 text-xs space-y-1">
+              <div>Authorized JavaScript origins: <code class="bg-slate-100 px-1 rounded select-all">${esc(origin)}</code>${origin !== 'https://anhductkk.github.io' ? ' và <code class="bg-slate-100 px-1 rounded select-all">https://anhductkk.github.io</code>' : ''}</div>
+              <div>Authorized redirect URIs: <code class="bg-slate-100 px-1 rounded select-all">${esc(redirect)}</code>${redirect !== 'https://anhductkk.github.io/hh-desk/' ? ' và <code class="bg-slate-100 px-1 rounded select-all">https://anhductkk.github.io/hh-desk/</code>' : ''}</div>
+            </div></li>
+          <li>Copy <b>Client ID</b> (dạng <code class="text-xs">xxxx.apps.googleusercontent.com</code>) dán vào ô dưới → bấm <b>Lưu & đăng nhập</b>.</li>
+          <li>Google báo <i>“Google chưa xác minh ứng dụng này”</i> là bình thường vì đây là app của riêng bạn → bấm <b>Tiếp tục</b>.</li>
+        </ol>
+      </details>
+      <div><label class="label">Client ID Google</label>
+        <input class="input font-mono text-xs" id="sync-client-id" value="${esc(syncCfg().clientId || GDRIVE_CLIENT_ID)}" placeholder="1234567890-abc...apps.googleusercontent.com" autocomplete="off">
+        <p class="text-[11px] text-slate-500 mt-1">Client ID không phải mật khẩu. Máy thứ hai chỉ cần dán cùng Client ID này rồi đăng nhập cùng Gmail.</p></div>
+      ${on ? `<div class="flex flex-wrap gap-2 text-xs">
+        <button class="text-indigo-600 hover:underline" data-action="sync-redirect">Không hiện cửa sổ đăng nhập? Đăng nhập kiểu chuyển trang</button>
+        <span class="flex-1"></span>
+        <button class="text-rose-600 hover:underline" data-action="sync-off">Tắt đồng bộ trên máy này</button>
+      </div>` : ''}
+    </div>`,
+    footer: `<button class="btn-ghost" data-action="close-modal">Đóng</button>
+      <button class="btn-primary" data-action="sync-save">${ic('log-in', 'w-4 h-4')}Lưu & đăng nhập Google</button>`
+  });
+}
+function syncSave() {
+  const v = ($('#sync-client-id')?.value || '').trim();
+  if (!/^[\w-]+\.apps\.googleusercontent\.com$/.test(v)) { toast('Client ID chưa đúng – phải kết thúc bằng .apps.googleusercontent.com', 'error'); return; }
+  const s = syncCfg();
+  if (s.clientId !== v) { s.token = ''; s.tokenExp = 0; }
+  s.clientId = v; s.on = true; saveSettings(); renderToolbar(); refreshIcons();
+  if (syncTokenOk()) { closeModal(true); syncNow(); return; }
+  syncLogin();
+}
+function syncOff() {
+  if (!confirm('Tắt đồng bộ trên máy này?\nDữ liệu trên máy và trên Drive vẫn giữ nguyên.')) return;
+  const s = syncCfg(), tk = s.token;
+  try { if (window.google?.accounts?.oauth2 && tk) google.accounts.oauth2.revoke(tk); } catch {}
+  s.on = false; s.token = ''; s.tokenExp = 0; saveSettings();
+  localStorage.removeItem(LS_SYNC_BASE);
+  closeModal(true); render(); toast('Đã tắt đồng bộ');
+}
+
+/* =========================================================
    GEMINI API
    ========================================================= */
 function aiError(msg, fatal = false) { const e = new Error(msg); e.fatal = fatal; return e; }
@@ -3143,6 +3813,30 @@ const ACTIONS = {
   'ai-write-post': el => aiWritePost(el),
   'ai-rewrite': el => aiRewrite(el),
   'add-post': el => openPostForm(null, el.dataset.job, el.dataset.place),
+  'batch-open': el => openBatch(el.dataset.job),
+  'batch-cancel': () => { if (batch?.step === 'run' && batchLeft() && !confirm('Bỏ lượt đăng dở này? (Các bài đã đăng vẫn được giữ)')) return; batch = null; saveBatch(); closeModal(true); if (UI.tab === 'social') render(); },
+  'batch-all': () => { const all = batchPlaces().map(g => g.place); batch.sel = batch.sel.length === all.length ? [] : all; saveBatch(); renderBatch(); },
+  'batch-add-place': () => batchAddPlace(),
+  'batch-start': () => batchStart(),
+  'batch-ai-variants': el => aiVariants(el),
+  'batch-del-variant': (el, e) => { e?.preventDefault(); const j = getJob(batch?.jobId); if (!j || !confirm('Xóa phiên bản này?')) return; j.variants = (j.variants || []).filter(v => v.id !== el.dataset.id); save(); renderBatch(); },
+  'batch-copy-open': () => batchCopyOpen(),
+  'batch-share': () => { const { v } = batchCurrent(); shareText(v?.text); },
+  'batch-done': () => batchMark('done'),
+  'batch-skip': () => batchMark('skip'),
+  'batch-goto': el => { const it = batch.items[+el.dataset.i]; if (!it) return; if (it.status !== 'todo') { if (it.status === 'done') { toast('Nhóm này đã ghi bài – sửa trong tab Social', 'info'); return; } it.status = 'todo'; } batch.i = +el.dataset.i; saveBatch(); renderBatch(); },
+  'batch-finish': () => { batch = null; saveBatch(); closeModal(true); if (UI.tab === 'social') render(); },
+  'quick-stats': () => openQuickStats(),
+  'close-quick-stats': () => { closeModal(true); render(); },
+  'share-post-form': () => shareText($('#post-form')?.text.value.trim()),
+  'share-job-post': el => shareText(getJob(el.dataset.id)?.postText),
+  'sync-click': () => syncClick(),
+  'sync-save': () => syncSave(),
+  'sync-off': () => syncOff(),
+  'sync-redirect': () => syncLoginRedirect(),
+  'tpl-group': el => { UI.tpl.group = el.dataset.group; UI.tpl.open = null; render(); },
+  'tpl-toggle': el => { UI.tpl.open = UI.tpl.open === el.dataset.id ? null : el.dataset.id; refreshTplList(); },
+  'tpl-pin': el => { const t = data.templates.find(x => x.id === el.dataset.id); if (!t) return; t.pinned = !t.pinned; t.updatedAt = new Date().toISOString(); save(); render(); },
   'social-view': el => { UI.social.view = el.dataset.view; saveUI(); render(); },
   'goto-job-social': el => { Object.assign(UI.social, { jobId: el.dataset.id, view: 'job', q: '', channel: '' }); setTab('social'); },
   'edit-post': el => openPostForm(el.dataset.id),
@@ -3193,6 +3887,11 @@ const CHANGES = {
   'job-status': el => { const j = getJob(el.dataset.id); if (!j) return; j.status = el.value; save(); render(); toast(`Job "${j.title}" → ${j.status}`); },
   'cand-status': el => setCandidateStatus(el.dataset.id, el.value),
   'social-group': el => { UI.social.group = el.value; render(); },
+  'post-stat': el => setPostStat(el),
+  'batch-job': el => { batch = { jobId: el.value, step: 'pick', mode: (getJob(el.value)?.variants || []).length ? 'variants' : 'same', sel: null, extra: batch?.extra || [], items: [], i: 0 }; saveBatch(); renderBatch(); },
+  'batch-pick': el => { const set = new Set(batch.sel); el.checked ? set.add(el.value) : set.delete(el.value); batch.sel = [...set]; saveBatch(); renderBatch(); },
+  'batch-mode': el => { batch.mode = el.value; saveBatch(); renderBatch(); },
+  'batch-item-variant': el => { const it = batch.items[batch.i]; if (it) { it.variantId = el.value; saveBatch(); renderBatch(); } },
   'social-job': el => { UI.social.jobId = el.value; $('#posts-list').innerHTML = postsListHtml(); refreshIcons(); },
   'social-channel': el => { UI.social.channel = el.value; $('#posts-list').innerHTML = postsListHtml(); refreshIcons(); },
   'post-form-job': el => { const f = $('#post-form'); const j = getJob(el.value); if (f && j?.postText && !f.text.value.trim()) f.text.value = j.postText; },
@@ -3219,6 +3918,8 @@ const INPUTS = {
   'pipe-search': el => { UI.pipe.q = el.value; $('#pipe-list').innerHTML = pipeListHtml(); refreshIcons(); },
   'api-key': () => onKeyInput(),
   'social-search': el => { UI.social.q = el.value; $('#posts-list').innerHTML = postsListHtml(); refreshIcons(); },
+  'tpl-search': el => { UI.tpl.q = el.value; refreshTplList(); },
+  'batch-variant-text': el => { const j = getJob(batch?.jobId); const v = j?.variants?.find(x => x.id === el.dataset.id); if (v) { v.text = el.value; j.updatedAt = new Date().toISOString(); save(); } },
   'post-place': el => { const f = $('#post-form'); const u = knownPlaces().get(el.value.trim()); if (f && u && !f.placeUrl.value.trim()) f.placeUrl.value = u; }
 };
 
@@ -3302,6 +4003,14 @@ document.addEventListener('visibilitychange', () => {
    ========================================================= */
 load();
 render();
+// Đồng bộ Google Drive: quay về từ trang đăng nhập, hoặc tự đồng bộ khi mở app
+if (handleOauthRedirect()) syncNow();
+else if (syncEnabled()) { loadGis().catch(() => {}); if (syncTokenOk()) syncNow({ silent: true }); }
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !syncEnabled() || !syncTokenOk()) { if (document.visibilityState === 'visible') { renderToolbar(); refreshIcons(); } return; }
+  const last = Date.parse(syncCfg().lastSync || 0) || 0;
+  if (Date.now() - last > 30000) syncNow({ silent: true });
+});
 if (!window.lucide) console.warn('Không tải được Lucide Icons (offline?) – giao diện vẫn hoạt động nhưng thiếu biểu tượng.');
 
 // Lối tắt từ icon app (giữ icon trên Windows/Android): ?action=screen | quick-job
